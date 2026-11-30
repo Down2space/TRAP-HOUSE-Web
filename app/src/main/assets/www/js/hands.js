@@ -65,7 +65,7 @@
       [[0.016, -0.034], [0.026, -0.05], [0.034, -0.062]],
       [[0.004, 0.008], [0.002, -0.012], [-0.006, -0.026]],
     ];
-    V.forEach((v, i) => { const pts = P(v), w = i === 1 || i === 5 || i === 6 ? 0.7 : 1;
+    if (false) V.forEach((v, i) => { const pts = P(v), w = i === 1 || i === 5 || i === 6 ? 0.7 : 1; // veins removed (asked for plain skin)
       stroke(g, pts, 16 * w, 'rgba(110,112,140,0.06)'); stroke(g, pts, 10 * w, 'rgba(95,105,138,0.07)'); stroke(g, pts, 5 * w, 'rgba(85,98,130,0.05)');
       stroke(h, pts, 15 * w, 'rgba(255,255,255,0.08)'); stroke(h, pts, 10 * w, 'rgba(255,255,255,0.12)'); stroke(h, pts, 5 * w, 'rgba(255,255,255,0.16)'); });
     for (let k = 0; k < 1800; k++) { g.fillStyle = `rgba(120,70,55,${rnd(0.04, 0.12)})`; g.fillRect(rnd(0, N), rnd(0, N), 1.2, 1.2); } // pores
@@ -122,6 +122,28 @@
     }
     for (let k = 0; k < 2200; k++) { g.fillStyle = `rgba(120,70,55,${rnd(0.04, 0.1)})`; g.fillRect(rnd(0, N), rnd(0, N), 1.2, 1.2); }
     return { map: colTex(c), bump: datTex(b) };
+  }
+  function thumbNailTex() { // the thumbnail, from the photo: nearly as wide as long, rounded at both ends (rounder at the tip),
+    // pale half-moon at the base, faint lengthwise ridges, a thin lighter free edge; the rim fades into the skin so it sits IN the thumb
+    const W = 128, H = 128, c = cv(W, H), g = c.getContext('2d'), skin = [196, 138, 114];
+    const shape = (ctx, inset) => { const x0 = 8 + inset, x1 = W - 8 - inset, y0 = 6 + inset, y1 = H - 6 - inset, rt = (x1 - x0) * 0.5, rb = (x1 - x0) * 0.32;
+      ctx.beginPath(); ctx.moveTo(x0, y0 + rt); ctx.quadraticCurveTo(x0, y0, (x0 + x1) / 2, y0); ctx.quadraticCurveTo(x1, y0, x1, y0 + rt); // round tip end (top)
+      ctx.lineTo(x1, y1 - rb); ctx.quadraticCurveTo(x1, y1 + 2, (x0 + x1) / 2, y1 + 2); ctx.quadraticCurveTo(x0, y1 + 2, x0, y1 - rb); ctx.closePath(); }; // gently rounded cuticle end
+    const col = cv(W, H), k = col.getContext('2d');
+    const gr = k.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#f1e6dc'); gr.addColorStop(0.1, '#efe0d5'); gr.addColorStop(0.14, '#e2b2a4'); gr.addColorStop(0.72, '#dda99b'); gr.addColorStop(1, '#e8c4b6');
+    k.fillStyle = gr; k.fillRect(0, 0, W, H);
+    const lg = k.createRadialGradient(W / 2, H + 4, 4, W / 2, H + 4, 40); lg.addColorStop(0, 'rgba(240,222,214,0.95)'); lg.addColorStop(0.75, 'rgba(236,214,205,0.7)'); lg.addColorStop(1, 'rgba(236,214,205,0)'); k.fillStyle = lg; k.fillRect(0, 0, W, H); // lunula
+    for (let i = 0; i < 26; i++) { k.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '150,95,90'},${rnd(0.03, 0.07)})`; k.fillRect(rnd(14, W - 14), rnd(0, 20), rnd(0.8, 1.6), H); } // ridges
+    // rim: the outer edge goes to skin colour, so there's no hard line where nail meets thumb
+    const rim = cv(W, H), rk = rim.getContext('2d'); rk.filter = 'blur(3px)'; rk.fillStyle = '#fff'; shape(rk, 4); rk.fill();
+    g.fillStyle = `rgb(${skin})`; g.globalAlpha = 1; shape(g, 0); g.fill();
+    g.save(); g.globalCompositeOperation = 'source-atop'; const tmp = cv(W, H), tk = tmp.getContext('2d'); tk.drawImage(col, 0, 0); tk.globalCompositeOperation = 'destination-in'; tk.drawImage(rim, 0, 0); g.drawImage(tmp, 0, 0); g.restore();
+    // soft alpha edge
+    const a = cv(W, H), ak = a.getContext('2d'); ak.filter = 'blur(1.5px)'; ak.fillStyle = '#fff'; shape(ak, 1); ak.fill();
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(a, 0, 0); g.globalCompositeOperation = 'source-over';
+    // cuticle: a soft, slightly darker skin fold along the base
+    g.strokeStyle = 'rgba(150,96,82,0.35)'; g.lineWidth = 3; g.filter = 'blur(1px)'; g.beginPath(); g.moveTo(16, H - 14); g.quadraticCurveTo(W / 2, H - 1, W - 16, H - 14); g.stroke(); g.filter = 'none';
+    return colTex(c);
   }
   function nailTex() {
     const W = 64, H = 96, c = cv(W, H), g = c.getContext('2d');
@@ -240,7 +262,7 @@
       // the knuckle: a low, wide rise on the back at the joint, fading out along the bone (it was a hard ridge before)
       const kn = Math.exp(-((t / 0.22) ** 2)) * (y > 0 ? 0.045 * y : 0.012), tipk = Math.exp(-(((1 - t) / 0.2) ** 2)) * 0.02;
       const top = y > 0 ? 0.84 : 0.94 + 0.08 * Math.sin(Math.PI * t); // flatter across the back, rounder pad underneath
-      const wide = spat ? 1 + 0.13 * Math.sin(Math.PI * Math.min(1, t * 1.15)) : 1; // thumb tip: broad and flat like a real thumb
+      const wide = spat ? 1 + 0.12 * Math.sin(Math.PI * Math.min(1, t * 1.05)) : 1; // thumb tip: broad and flat like a real thumb
       p.setXYZ(i, x * r * (1 + kn + tipk) * wide, y * r * (1 + kn + tipk) * top * (spat && y > 0 ? 0.92 : 1), z); }
     g.computeVertexNormals(); return g;
   }
@@ -272,9 +294,13 @@
       const D = dorsalTex(), Pm = palmTex(), F = [0, 1, 2].map(fingerTex), A = forearmTex(), bs = 0.0011;
       this.env = envTex();
       const skin = (t, r) => std({ map: t.map, bumpMap: t.bump, bumpScale: bs, roughness: r || 0.55, metalness: 0, emissive: 0x3a0e06, emissiveIntensity: 0.1 });
+      this.one = !!(window.TH_MODELS && TH_MODELS.hand && TH_MODELS.handSkin);
+      if (this.one) { const im = new Image(), t = new THREE.Texture(im); im.onload = () => { t.needsUpdate = true; }; im.src = TH_MODELS.handSkin; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+        this.oneM = std({ map: t, roughness: 0.55, metalness: 0, emissive: 0x3a0e06, emissiveIntensity: 0.08, skinning: true }); }
       this.dorsalM = skin(D); this.palmM = skin(Pm, 0.6); this.fingerM = F.map((t) => skin(t)); this.foreM = skin(A, 0.6);
       this.skinM = std({ map: F[1].map, roughness: 0.55, metalness: 0, emissive: 0x3a0e06, emissiveIntensity: 0.1 }); this.skinM.map = F[1].map.clone(); this.skinM.map.repeat.set(0.15, 0.15); this.skinM.map.needsUpdate = true;
       this.nailM = std({ map: nailTex(), alphaTest: 0.5, roughness: 0.28, metalness: 0 });
+      this.thumbNailM = std({ map: thumbNailTex(), transparent: true, depthWrite: false, roughness: 0.72, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 }); // matte, edges melt into the skin
       const metal = (col, rough, extra) => std(Object.assign({ color: col, metalness: 1, roughness: rough, envMap: this.env, envMapIntensity: 1 }, extra || {}));
       this.silver = metal(0xdedee2, 0.24); this.brushed = metal(0xcfd0d4, 0.4); this.darkSilver = metal(0x3c3c42, 0.5);
       const ib = inlayBandTex(), sg = signetTex();
@@ -318,13 +344,27 @@
       add(fore, this.geo.fore, this.foreM);
       const hand = new THREE.Group(); hand.position.set(0, 0, -0.44); arm.add(hand);
       hand.scale.x = side; // mirror the left hand
-      add(hand, this.geo.body, [this.dorsalM, this.palmM]);
+      if (!this.one) add(hand, this.geo.body, [this.dorsalM, this.palmM]); // (the one-piece hand replaces the palm, fingers and thumb pieces)
       const fingers = [], defs = [[-0.026, [0.049, 0.029, 0.022], 0.0083, -0.004], [-0.0085, [0.054, 0.033, 0.023], 0.0087, -0.007], [0.0095, [0.051, 0.031, 0.022], 0.0081, -0.005], [0.026, [0.04, 0.024, 0.02], 0.007, 0.0]];
       defs.forEach(([x, lens, r, dz]) => fingers.push(this.finger(hand, x, -0.086 + dz, lens, r)));
       // thumb: angled out from the side of the palm, with the meaty web to the index finger
       const tb = new THREE.Group(); tb.position.set(-0.03, -0.006, -0.02); tb.rotation.set(-0.25, 0.62, -0.75); hand.add(tb);
-      add(tb, new THREE.SphereGeometry(1, 24, 16), this.skinM, 0.004, 0.002, -0.012).scale.set(0.0145, 0.0122, 0.027);
-      const thumb = this.finger(tb, 0, -0.02, [0.042, 0.029], 0.0112, true); // starts inside the thumb mound, so there's no collar where it meets the hand
+      // the thumb's fleshy base. Lighting only (shape unchanged): where the thumb comes out of it, the base's surface takes the thumb's
+      // lighting, so the light rolls across the join instead of tucking under it. (The thumb does the same the other way, below.)
+      const moundG = new THREE.SphereGeometry(1, 32, 22);
+      { const P = moundG.attributes.position, N = moundG.attributes.normal, C = [0.004, 0.002, -0.012], Sx = 0.0172, Sy = 0.0132, Sz = 0.032, rr = 0.0108, len = 0.0336;
+        const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+        for (let k = 0; k < P.count; k++) {
+          const x = C[0] + P.getX(k) * Sx, y = C[1] + P.getY(k) * Sy, z = C[2] + P.getZ(k) * Sz; // in the thumb's frame
+          const t = Math.min(1, Math.max(0, (-0.02 - z) / len)), r = rr * 1.5 + (rr * 0.9 - rr * 1.5) * (t * t * (3 - 2 * t));
+          const dy = y - 0.002, rx = r, ry = r * (dy > 0 ? 0.84 : 0.94);
+          const g = Math.hypot(x / rx, dy / ry), w = (1 - sm(1.0, 1.6, g)) * sm(-0.014, -0.024, z); if (w <= 0) continue;
+          let tx = x / (rx * rx), ty = dy / (ry * ry); const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl; // the thumb's surface direction here
+          let gx = tx * Sx, gy = ty * Sy, gz = 0; const gl = Math.hypot(gx, gy, gz) || 1; gx /= gl; gy /= gl; // (stored before the base's stretch)
+          const nx = N.getX(k) * (1 - w) + gx * w, ny = N.getY(k) * (1 - w) + gy * w, nz = N.getZ(k) * (1 - w) + gz * w, l = Math.hypot(nx, ny, nz) || 1;
+          N.setXYZ(k, nx / l, ny / l, nz / l); } }
+      if (!this.one) add(tb, moundG, this.skinM, 0.004, 0.002, -0.012).scale.set(0.0172, 0.0132, 0.032); // broad base that runs into the hand, like the photo
+      const thumb = this.finger(tb, 0, -0.02, [0.0336, 0.0232], 0.0108, true); /* 20% shorter and chunkier than a finger, like a real thumb */ // starts inside the thumb mound, so there's no collar where it meets the hand
       const grip = new THREE.Group(); grip.position.set(0.0, -0.03, -0.088); hand.add(grip); // where a held item sits
       if (side > 0) {
         this.triRing(this.ringOn(fingers[0], 0.34)); this.signet(this.ringOn(fingers[1], 0.32)); this.horseshoe(this.ringOn(fingers[2], 0.34));
@@ -333,8 +373,22 @@
         this.inlayRing(this.ringOn(fingers[0], 0.36));
         this.tennisBracelet(fore, -0.418);
       }
+      if (this.one) { // your hand as ONE skinned mesh (made in Blender), driven by the same finger and thumb joints as before
+        const M = this.oneMesh(); const mesh = new THREE.SkinnedMesh(M.geo, this.oneM); hand.add(mesh);
+        const bones = [hand, ...fingers.flatMap((f) => f.joints), ...thumb.joints]; // same order as the bones in the file
+        root.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones)); mesh.frustumCulled = false;
+      }
       root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
       return { root, arm, fore, hand, fingers, thumb, grip, side, curl: 0.35, spread: 0 };
+    },
+
+    oneMesh() {
+      if (this._one) return this._one;
+      const H = window.TH_MODELS.hand, g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(H.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(H.nor, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(H.uv, 2)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(H.si, 4));
+      g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(H.sw, 4)); g.setIndex(H.idx);
+      return (this._one = { geo: g });
     },
 
     finger(parent, x, z, lens, r, isThumb) {
@@ -344,13 +398,30 @@
         joints.push(p);
         const kind = isThumb ? (i ? 2 : 0) : i;
         const last = i === lens.length - 1;
-        p.add(new THREE.Mesh(fingerSeg(isThumb && i === 0 ? rr * 1.3 : rr, rr * 0.9, len, isThumb && last), this.fingerM[kind])); // the thumb flares out of the hand at its base
+        const sg = fingerSeg(isThumb && i === 0 ? rr * 1.5 : rr, rr * 0.9, len, isThumb && last);
+        if (isThumb && i === 0) { // shading only (no shape change): where the thumb comes out of its fleshy base, its surface takes the base's lighting
+          const P = sg.attributes.position, N = sg.attributes.normal, o = p.position, C = [0.004, 0.002, -0.012], R3 = [0.0145, 0.0122, 0.027];
+          for (let k = 0; k < P.count; k++) {
+            const dx = P.getX(k) + o.x - C[0], dy = P.getY(k) + o.y - C[1], dz = P.getZ(k) + o.z - C[2];
+            const f = Math.sqrt((dx / R3[0]) ** 2 + (dy / R3[1]) ** 2 + (dz / R3[2]) ** 2); // 1 = on the base's surface
+            let w = 1 - Math.min(1, Math.max(0, (f - 1) / 0.45)); w = w * w * (3 - 2 * w); if (w <= 0) continue;
+            let mx = dx / R3[0] ** 2, my = dy / R3[1] ** 2, mz = dz / R3[2] ** 2; const ml = Math.hypot(mx, my, mz) || 1; mx /= ml; my /= ml; mz /= ml;
+            const nx = N.getX(k) * (1 - w) + mx * w, ny = N.getY(k) * (1 - w) + my * w, nz = N.getZ(k) * (1 - w) + mz * w, l = Math.hypot(nx, ny, nz) || 1;
+            N.setXYZ(k, nx / l, ny / l, nz / l); }
+          N.needsUpdate = true;
+          const U = sg.attributes.uv; for (let k = 0; k < U.count; k++) U.setY(k, 0.14 + 0.86 * U.getY(k)); // the skin's knuckle crease line sat right on the join; it now sits inside the base
+          U.needsUpdate = true; }
+        if (!this.one) p.add(new THREE.Mesh(sg, this.fingerM[kind])); // the thumb flares out of the hand at its base (old piece-built hands only)
         // joint filler: sits just inside the bone so it never pokes out as a ridge, but fills the gap when the finger bends
-        const ball = new THREE.Mesh(new THREE.SphereGeometry(rr, 20, 14), this.fingerM[kind]); ball.scale.set(0.99, 0.86, 1); ball.rotation.x = Math.PI / 2; if (!(isThumb && i === 0)) p.add(ball); // (no ball at the thumb's root: it sat on the hand as a ring)
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(rr, 20, 14), this.fingerM[kind]); ball.scale.set(0.99, 0.86, 1); ball.rotation.x = Math.PI / 2; if (!(isThumb && i === 0) && !this.one) p.add(ball); // (no ball at the thumb's root: it sat on the hand as a ring)
         if (i === lens.length - 1) {
-          const re = rr * 0.9, tip = new THREE.Mesh(new THREE.SphereGeometry(re, 20, 14), this.fingerM[2]); tip.position.z = -len; tip.scale.set(isThumb ? 1.04 : 1.02, isThumb ? 0.8 : 0.86, isThumb ? 1.15 : 1.3); p.add(tip);
+          const re = rr * 0.9, tip = new THREE.Mesh(new THREE.SphereGeometry(re, 20, 14), this.fingerM[2]); tip.position.z = -len; tip.scale.set(isThumb ? 1.04 : 1.02, isThumb ? 0.8 : 0.86, isThumb ? 1.15 : 1.3); if (!this.one) p.add(tip);
           const n = nailGeo(re * (isThumb ? 1.08 : 1), len), nail = new THREE.Mesh(n.g, this.nailM);
           nail.position.set(0, re * (isThumb ? 0.8 : 0.86) + 0.0003, -len + n.l / 2 - re * 0.5); p.add(nail); // sits on the flatter back of the finger
+          if (isThumb && this.one) { // the one-piece thumb: a broad, rounded nail like the photo, laid on its surface (measured in Blender)
+            // it sits on the side of the thumb that faces up and outward (the way a real thumbnail faces), not underneath
+            p.remove(nail); const pv = new THREE.Group(); pv.rotation.z = 2.0; p.add(pv); // turned up toward your eyes, like the photo
+            const tn = nailGeo(0.0079, 0.0192), tm = new THREE.Mesh(tn.g, this.thumbNailM); tm.renderOrder = 2; tm.scale.set(1.0, 0.5, 0.92); /* nail proportions from the photo: ~4/5 of the thumb's width, a bit longer than wide */ tm.position.set(0.0009, 0.0073, -0.0122); /* in proportion with the ~12% slimmer tip */ tm.rotation.x = -0.08; pv.add(tm); }
         }
         rr *= 0.9;
       });
