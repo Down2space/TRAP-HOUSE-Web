@@ -263,6 +263,17 @@ print('regions: shirt', shirt.sum(), 'pants', pants.sum(), 'boots', boots.sum(),
 # ------------------------------------------------------------------ head weights
 hv = sorted(set(Htri[keepT].ravel())); hmap = {v: i for i, v in enumerate(hv)}
 Hp = HPw[hv].copy(); Hl = Hloc[hv]; HW = np.zeros((len(hv), len(NAMES)))
+# a real neck: thicken the top of the body's neck (sides and back most) so it isn't a thin stalk under the skull
+_ny0 = neck_lo - 0.10
+_dx = BP[:, 0] - bodyneck[0]; _dz = BP[:, 2] - bodyneck[2]; _rn = np.hypot(_dx, _dz)
+_nm = (BP[:, 1] > _ny0) & (_rn < 0.13) & (armw < 0.2)
+_back = sm(0.02, -0.06, _dz)                       # 1 behind the neck's centre, 0 in front
+_k = sm(_ny0, neck_lo + 0.02, BP[:, 1]) * (1 - sm(0.07, 0.13, _rn))
+_f = 1 + (0.02 + 0.16 * _back) * _k * sm(0.06, -0.01, _dz)
+BP[_nm, 0] = bodyneck[0] + _dx[_nm] * _f[_nm]; BP[_nm, 2] = bodyneck[2] + _dz[_nm] * _f[_nm]
+# and the back of the neck comes out to meet the base of his skull, instead of leaving a deep scoop under it
+_kb = sm(_ny0 + 0.02, neck_lo + 0.05, BP[:, 1]) * sm(0.0, -0.05, _dz) * (1 - sm(0.08, 0.14, _rn))
+BP[_nm, 2] -= 0.04 * _kb[_nm]
 # ---- the seam: find the open edge round the bottom of his neck (head) and round the top of the body's neck
 def loops_of(tri_):
     from collections import Counter, defaultdict
@@ -367,7 +378,7 @@ atlas = Image.new('RGB', (2 * TW, TW))
 HEADTEX = np.asarray(himg.resize((TW, TW), Image.LANCZOS)).astype(float) / 255
 # skin tone sampled from his neck in the scan
 nk = (Hl[:, 1] > -0.16) & (Hl[:, 1] < -0.04) & (np.abs(Hl[:, 0] - XC) > 0.10) & (np.abs(Hl[:, 0] - XC) < 0.18) & (Hl[:, 2] > 0.2)   # his cheeks
-skin_rgb = np.median(_hc, 0) * 1.04; print('skin', (skin_rgb * 255).astype(int))   # the skin at the edge of his neck in the scan: neck, arms and hands all match it
+_cheek = np.median(Cv[np.array(hv)[nk]], 0) * 0.92; skin_rgb = np.median(_hc, 0) * 1.04 * 0.5 + _cheek * 0.5; ring = ring * 0.5 + skin_rgb * 0.5; print('skin', (skin_rgb * 255).astype(int))   # the skin at the edge of his neck in the scan: neck, arms and hands all match it
 RING_AVG = skin_rgb * 0.98   # the neck below the seam
 # body UVs (MakeHuman's own layout), per corner -> raster each triangle, colour each texel from its 3D spot
 body_tri_corners = []
