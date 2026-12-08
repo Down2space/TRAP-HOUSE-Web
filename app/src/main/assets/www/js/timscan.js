@@ -98,7 +98,7 @@
         P.back = 1.45 * e; P.hp = 0.55 * e + n(1.3, 1) * 0.06 * e; P.hr = n(0.7, 2) * 0.25 * e; P.jaw = 0.38 * e; P.th = -0.42 * e; P.kn = 0.78 * e; P.hipZ = 0.11 * e;
         P.sway = n(0.6, 0) * 0.07 * e; for (const s of ['R', 'L']) { P.al[s] = 0.55 * e; P.el[s] = -0.25 * e; P.wf[s] = 0.5 * e; P.fc[s] = (0.25 + 0.2 * Math.sin(t * 3 + (s === 'R' ? 0 : 1))) * e; }
       } else if (C.act === 'tilt') { // head tipped right over onto one shoulder, that shoulder hunched up to meet it
-        P.hr = sd * 1.05 * e + n(2.1, 3) * 0.05 * e; P.hy = sd * 0.2 * e; P.hp = -0.15 * e; P.jaw = 0.12 * e; P.sh[sd > 0 ? 'R' : 'L'] = 0.22 * e; P.twist = sd * 0.1 * e;
+        P.hr = sd * (this.rig.v >= 2 ? 0.4 : 1.05) * e + n(2.1, 3) * 0.05 * e; P.hy = sd * 0.2 * e; P.hp = -0.15 * e; P.jaw = 0.12 * e; P.sh[sd > 0 ? 'R' : 'L'] = 0.22 * e; P.twist = sd * 0.1 * e;
       } else if (C.act === 'owl') { // looks straight behind himself, the turn running down his whole spine
         const k = Math.min(1, C.T / 1.8); P.hy = sd * 1.6 * e * (k * k * (3 - 2 * k)); P.twist = sd * 0.55 * e; P.hp = 0.1 * e; P.jaw = 0.05 * e;
       } else if (C.act === 'fold') { // folds forward at the waist, arms swinging loose, head craned up to keep watching
@@ -116,7 +116,7 @@
       const tw = C.tw; if (t - tw.t > (chase ? 1.2 : 3) + Math.random() * (chase ? 2.5 : 6) && !calm) { tw.t = t; tw.r = (Math.random() - 0.5) * 0.55; tw.y = (Math.random() - 0.5) * 0.5; tw.p = (Math.random() - 0.5) * 0.3; }
       const ta = t - tw.t, tk = ta < 0.06 ? ta / 0.06 : Math.exp(-(ta - 0.06) * 4);
       P.hr += tw.r * tk; P.hy += tw.y * tk; P.hp += tw.p * tk;
-      P.hr += 0.16 + 0.04 * Math.sin(t * 0.8); // his head is always cocked a little to one side
+      P.hr += this.rig.v >= 2 ? 0.015 * Math.sin(t * 0.8) : 0.16 + 0.04 * Math.sin(t * 0.8); // the old mask was always cocked to one side; the new head sits straight
       // the fingers never quite stop
       C.ft = (C.ft || 0) + dt; P.tick = t;
       return P;

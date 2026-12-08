@@ -66,8 +66,9 @@ nm = (HP[:, 1] > -0.43) & (HP[:, 1] < -0.39); ncen = HP[nm].mean(0)
 _bv = V[[i for kk in bodyF for i in F[kk]]]; _ny = neck_lo - 0.005
 bodyneck = _bv[(np.abs(_bv[:, 1] - _ny) < 0.012) & (np.abs(_bv[:, 0]) < 0.09)].mean(0)
 print('neck lo/hi', round(neck_lo, 3), round(neck_hi, 3), 'CUT', round(CUT, 3), 'mh chin', round(float(J('jaw', 1)[1]), 3), 'bodyneck', bodyneck.round(3), 'neck03', J('neck03').round(3))
-PIV = np.array([XC, CHIN + 0.05, ncen[2]])            # roughly the top of the neck, in scan units
-RT = Rr.from_euler('x', TILT).as_matrix()
+XSKULL = 0.012   # midway between his ears / jaw angles: the skull's centre line (his nose sits a little to one side of it)
+PIV = np.array([XSKULL, CHIN + 0.05, ncen[2]])        # roughly the top of the neck, in scan units: the skull centred over the neck
+RT = (Rr.from_euler('x', TILT) * Rr.from_euler('y', 0.045)).as_matrix()   # and square to the body (the scan is turned ~2.6 deg)
 def headT(p):  # aligned scan units -> raw game units on the body
     q = (np.atleast_2d(p) - PIV) @ RT.T * s_h
     return q + [bodyneck[0], mh_top - (CROWN - PIV[1]) * s_h + LIFT, bodyneck[2]]
@@ -123,8 +124,8 @@ SIDE = {'R': 'L', 'L': 'R'}  # MakeHuman .L is at +x, which the game has always 
 P = {}
 P['hips'] = J('spine05'); P['spine1'] = J('spine04'); P['spine2'] = J('spine03'); P['spine3'] = J('spine02'); P['chest'] = J('spine01')
 P['upperChest'] = J('spine01') * 0.45 + J('neck01') * 0.55; P['neck1'] = J('neck01'); P['neck2'] = J('neck03')
-P['head'] = headT([XC, CHIN + 0.12, ncen[2] - 0.02])[0]
-P['jaw'] = headT([XC, MOUTH + 0.06, 0.05])[0]
+P['head'] = headT([XSKULL, CHIN + 0.12, ncen[2] - 0.02])[0]
+P['jaw'] = headT([XSKULL, MOUTH + 0.06, 0.05])[0]
 P['ribs'] = J('spine01') * 0.6 + J('spine02') * 0.4 + [0, 0, 0.03]; P['belly'] = J('spine03') + [0, 0, 0.03]
 FN = ['thumb', 'index', 'middle', 'ring', 'pinky']
 for s in 'RL':
@@ -298,11 +299,12 @@ hloc_tri = np.vectorize(hmap.get)(Htri[keepT])
 _nbh = [set() for _ in range(len(hv))]
 for a_, b_, c_ in hloc_tri: _nbh[a_] |= {b_, c_}; _nbh[b_] |= {a_, c_}; _nbh[c_] |= {a_, b_}
 _nbh = [np.array(sorted(x)) for x in _nbh]
-_zone = Hl[:, 1] < np.interp(Hl[:, 2], [-0.4, 0.05, 0.2, 0.27, 0.32, 0.5], [-0.2, -0.205, -0.25, -0.325, -0.338, -0.338]) + 0.02
-_ids = np.where(_zone)[0]
+_top_ = np.interp(Hl[:, 2], [-0.4, 0.05, 0.2, 0.27, 0.32, 0.5], [-0.2, -0.205, -0.25, -0.325, -0.338, -0.338])
+_wz = sm(_top_ + 0.07, _top_ - 0.01, Hl[:, 1])          # 1 in the smooth zone, fading to 0 well above it: no crease where it stops
+_ids = np.where(_wz > 0)[0]; _wi = _wz[_ids][:, None]
 for _ in range(20):
     for f_ in (0.55, -0.57):
-        avg = np.array([Hp[_nbh[i]].mean(0) if len(_nbh[i]) else Hp[i] for i in _ids]); Hp[_ids] += (avg - Hp[_ids]) * f_
+        avg = np.array([Hp[_nbh[i]].mean(0) if len(_nbh[i]) else Hp[i] for i in _ids]); Hp[_ids] += (avg - Hp[_ids]) * f_ * _wi
 hl_loops = [l for l in loops_of(hloc_tri) if Hl[l, 1].mean() < -0.3]
 HLOOP = max(hl_loops, key=len)
 bl_loops = [l for l in loops_of(tris_b) if BP[l, 1].mean() > neck_lo - 0.06 and np.abs(BP[l, 0]).mean() < 0.12]
@@ -378,8 +380,8 @@ atlas = Image.new('RGB', (2 * TW, TW))
 HEADTEX = np.asarray(himg.resize((TW, TW), Image.LANCZOS)).astype(float) / 255
 # skin tone sampled from his neck in the scan
 nk = (Hl[:, 1] > -0.16) & (Hl[:, 1] < -0.04) & (np.abs(Hl[:, 0] - XC) > 0.10) & (np.abs(Hl[:, 0] - XC) < 0.18) & (Hl[:, 2] > 0.2)   # his cheeks
-_cheek = np.median(Cv[np.array(hv)[nk]], 0) * 0.92; skin_rgb = np.median(_hc, 0) * 1.04 * 0.5 + _cheek * 0.5; ring = ring * 0.5 + skin_rgb * 0.5; print('skin', (skin_rgb * 255).astype(int))   # the skin at the edge of his neck in the scan: neck, arms and hands all match it
-RING_AVG = skin_rgb * 0.98   # the neck below the seam
+_cheek = np.median(Cv[np.array(hv)[nk]], 0); skin_rgb = _cheek * 0.9; ring[:] = skin_rgb * 0.95; print('skin', (skin_rgb * 255).astype(int))   # the skin at the edge of his neck in the scan: neck, arms and hands all match it
+RING_AVG = skin_rgb * 0.95   # the neck below the seam (a touch of shade under the jaw)
 # body UVs (MakeHuman's own layout), per corner -> raster each triangle, colour each texel from its 3D spot
 body_tri_corners = []
 for kk in bodyF:
@@ -413,7 +415,8 @@ def noise(p, f, seed):
 idx = np.where(cov); p = pos3[idx]; r = reg[idx]; col = np.zeros((len(p), 3))
 n1 = noise(p, 18, 1); n2 = noise(p, 55, 2); n3 = noise(p, 9, 3)
 # skin
-col[r == 0] = skin_rgb * (0.93 + 0.06 * n2[r == 0, None]) + np.array([0.02, -0.005, -0.01]) * n1[r == 0, None]
+_n4 = noise(p[r == 0], 140, 9)
+col[r == 0] = skin_rgb * (0.92 + 0.07 * n2[r == 0, None] + 0.035 * _n4[:, None]) + np.array([0.035, -0.008, -0.015]) * n1[r == 0, None]
 _ps = p[r == 0]; _tn = sm(neck_lo - 0.16, neck_lo - 0.02, _ps[:, 1]) * (1 - sm(0.10, 0.16, np.abs(_ps[:, 0])))
 col[r == 0] = col[r == 0] * (1 - _tn[:, None]) + (RING_AVG * (0.97 + 0.04 * n2[r == 0, None])) * _tn[:, None]
 # undershirt: dingy white, sweat-yellow under the arms and round the collar, grime and old stains
@@ -504,7 +507,7 @@ for t_, tl_ in zip(_ht[_lowm], _htl[_lowm]):
     zv = l1[ins] * Hloc[t_[0], 2] + l2[ins] * Hloc[t_[1], 2] + l3[ins] * Hloc[t_[2], 2]
     # under the jaw (behind the chin) the whole neck eases to one even tone; the chin and face keep the scan
     # a band just above the smooth neck zone fades into the neck colour at that angle
-    w_ = sm(under_top(zv) + 0.06, under_top(zv) + 0.004, yv)
+    w_ = sm(under_top(zv) + 0.07, under_top(zv) - 0.01, yv)
     xw = l1[ins] * Hp[hmap[t_[0]], 0] + l2[ins] * Hp[hmap[t_[1]], 0] + l3[ins] * Hp[hmap[t_[2]], 0]
     zw = l1[ins] * Hp[hmap[t_[0]], 2] + l2[ins] * Hp[hmap[t_[1]], 2] + l3[ins] * Hp[hmap[t_[2]], 2]
     thv = np.mod(np.arctan2(-(xw - NCX), -(zw - NCZ)) - th0, 2 * np.pi) / (2 * np.pi) * NB
@@ -518,7 +521,18 @@ ws = np.asarray(Image.fromarray((wsum * 255).astype(np.uint8)).filter(ImageFilte
 grain = (np.random.default_rng(3).normal(size=(TW, TW)) * 0.015)[:, :, None]
 ws = ws * TINTK
 ws = np.maximum(ws, wsum)
-HT2 = HT2 * (1 - ws[:, :, None]) + (tgt + grain) * ws[:, :, None]
+# low-frequency swap: the scan's fine skin detail stays, its broad colour (patches, shirt bits, dark shading) becomes his face tone
+_lo = np.asarray(Image.fromarray((np.clip(HT2, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(7))).astype(float) / 255
+_detail = np.clip(HT2 - _lo, -0.025, 0.05)
+_pale = (HT2.min(2) > 0.5) | ((HT2[:, :, 2] > HT2[:, :, 0]) & (HT2.mean(2) < 0.45))     # shirt white / suspender blue: no skin detail there
+_detail[_pale] = 0
+HT2 = HT2 * (1 - ws[:, :, None]) + (tgt + _detail + grain) * ws[:, :, None]
+# pad every texture island of the head outward with its own edge colour (nearest texel), so filtering never pulls in the dark gaps
+from scipy.ndimage import distance_transform_edt, binary_erosion
+_core = binary_erosion(hcov, iterations=1)
+_d, (_iy, _ix) = distance_transform_edt(~_core, return_indices=True)
+_fill = ~_core
+HT2[_fill] = HT2[_iy[_fill], _ix[_fill]]
 atlas.paste(Image.fromarray((np.clip(HT2, 0, 1) * 255).astype(np.uint8)), (0, 0))
 atlas.save('/home/claude/timhead/tim2_atlas.jpg', quality=88)
 
@@ -543,7 +557,7 @@ _th = np.mod(ang(Hp[hcv[under_t].ravel()]).reshape(-1, 3) - th0, 2 * np.pi)
 _wrap = _th.max(1) - _th.min(1) > np.pi; _th[_wrap] = np.where(_th[_wrap] < np.pi, _th[_wrap] + 2 * np.pi, _th[_wrap])
 _yy = _hl[under_t][:, :, 1]; _zz = _hl[under_t][:, :, 2]
 _top = under_top(_zz); _row = np.clip((_top - _yy) / np.maximum(_top - head_cut(_zz), 0.02), 0, 1) * 0.55
-huv[under_t] = np.array([[seam_uv(_th[k, c], _row[k, c]) for c in range(3)] for k in range(len(_th))])
+pass   # (they keep the scan's own UVs; the texture there is re-toned above)
 print('head tris re-skinned under the jaw', int(under_t.sum()))
 add_part(Hp, huv, hcv, HW)
 # body (atlas right half); MakeHuman UVs are bottom-up like glTF's flipped v
