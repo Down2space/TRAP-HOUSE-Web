@@ -669,7 +669,7 @@ gl = {'asset': {'version': '2.0', 'generator': 'RENT build_tim2.py'}, 'scene': 0
 gs = json.dumps(gl, separators=(',', ':'))
 open('/home/claude/traphouse/models/tim.json', 'w').write(gs)
 open('/home/claude/traphouse/models/tim.js', 'w').write('/* Tim (head scan on a MakeHuman body, dressed and rigged in anim/build_tim2.py) packed into the page, so he is there from the first frame. */\n'
-    'window.TH_MODELS = window.TH_MODELS || {};\nTH_MODELS.tim = ' + json.dumps(gs) + ';\n')
+    'window.TH_MODELS = window.TH_MODELS || {};\nTH_MODELS.tim = ' + json.dumps(gs) + ';\nTH_MODELS.timRig = ' + json.dumps(rig, separators=(',', ':')) + ';\n')
 # for the Blender rigs (anim/build_rigs.py)
 RJ = json.load(open('/home/claude/anim/rigs.json'))
 loc = [list(np.array(pos) - (np.array(bones[p][2]) if p >= 0 else 0)) for n, p, pos in bones]
