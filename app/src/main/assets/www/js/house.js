@@ -256,6 +256,7 @@
     [-1, 1].forEach((sd) => { const h = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.06, 8), M.chrome); h.position.set(sd * 0.09, 0.03, 0); tap.add(h); const cross = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.008, 0.008), M.chrome); cross.position.set(sd * 0.09, 0.065, 0); tap.add(cross); });
     const drain = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.004, 14), M.chrome); drain.position.set(0, 0.165, -L * 0.3); g.add(drain);
     TH.Col.addRect(level, x, z, alongX ? L : W, alongX ? W : L, false);
+    (Hs.tubs || (Hs.tubs = [])).push({ level, x, z, alongX, name: name || 'shower', fx: frontDir.x, fz: frontDir.z, L });
     // shower curtain on a ring rail over the tub
     const cur = new THREE.MeshStandardMaterial({ color: 0x8aa39a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, roughness: 0.6 }), fx = frontDir.x, fz = frontDir.z;
     const geo = new THREE.PlaneGeometry(1.7, 1.75, 24, 1), pp = geo.attributes.position; for (let i = 0; i < pp.count; i++) pp.setZ(i, Math.sin(pp.getX(i) * 22) * 0.035); geo.computeVertexNormals();
@@ -288,6 +289,7 @@
     [-1, 1].forEach((sd) => { const t = new THREE.Mesh(lathe([[0, 0], [0.022, 0], [0.016, 0.03], [0.02, 0.06], [0, 0.065]], 12), M.chrome); t.position.set(sd * 0.11, 0.85, -0.16); g.add(t); });
     const sp = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.01, 8, 12, Math.PI / 1.5), M.chrome); sp.position.set(0, 0.88, -0.17); sp.rotation.set(0, Math.PI / 2, 0); g.add(sp);
     TH.Col.addRect(level, x, z, 0.6, 0.5, false);
+    (Hs.sinks || (Hs.sinks = [])).push({ level, x, z, ry });
   }
   function fixture(level, x, z, opts) {
     opts = opts || {}; const y = yOf(level) + H - 0.02;
@@ -756,6 +758,7 @@
     furn(0, -12.0, KZ + 0.41, 7.2, 0.62, 0.9, 0x5a4a38); spawn(0, -13.6, 0.94, KZ + 0.4, 'on the kitchen counter');
     addMesh(new THREE.BoxGeometry(7.26, 0.04, 0.66), lam(0x7a766a), -12.0, 0.92, KZ + 0.42);
     addMesh(new THREE.BoxGeometry(0.8, 0.05, 0.5), lam(0x2a2a2a), -11, 0.95, KZ + 0.45); // sink, under the window
+    (Hs.sinks || (Hs.sinks = [])).push({ level: 0, x: -11, z: KZ + 0.45, kitchen: true });
     furn(0, -7.95, KZ + 0.41, 0.76, 0.64, 0.93, 0x8a8a80); // stove
     furn(0, -14.2, KZ + 0.27, 2.6, 0.34, 0.75, 0x4a3a2a, { y: 1.45, noCol: true }); furn(0, -8.4, KZ + 0.27, 1.8, 0.34, 0.75, 0x4a3a2a, { y: 1.45, noCol: true }); // upper cabinets either side of the window
     furn(0, -11.5, -7.8, 1.8, 1.0, 0.92, 0x5a4a38); spawn(0, -11.2, 0.94, -7.8, 'on the kitchen island');
@@ -888,6 +891,7 @@
     if (TH.Openables) TH.Openables.build(scene);
     if (TH.Grounds) TH.Grounds.build(scene);
     if (TH.Details) TH.Details.build();
+    if (TH.Noisy) TH.Noisy.build();
     Hs.buildNav();
   };
 

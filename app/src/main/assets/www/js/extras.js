@@ -217,7 +217,7 @@
       r.t += dt; if (r.t < 0) { if ((r.tick = (r.tick || 0) + dt) > 0.5) { r.tick = 0; TH.Audio.play('handle', { x: r.x, y: r.level * H() + 0.2, z: r.z, quiet: true }, 4); } return; }
       if (r.t > 22) { this.radio = null; TH.Audio.play('static', { x: r.x, y: r.level * H() + 0.2, z: r.z }, 20); return; } // wound down
       r.beat -= dt; if (r.beat <= 0) { r.beat = 0.24; TH.Audio.play('radio', { x: r.x, y: r.level * H() + 0.2, z: r.z, level: r.level, note: this.TUNE[r.n++ % this.TUNE.length] * (Math.random() < 0.1 ? 0.97 : 1) }, 40); }
-      r.pulse -= dt; if (r.pulse <= 0) { r.pulse = 1.4; TH.Noise.emit(r.x, r.z, r.level, 52, 'a radio blaring'); }
+      r.pulse -= dt; if (r.pulse <= 0) { r.pulse = 1.4; TH.Noise.emit(r.x, r.z, r.level, 52, 'a radio blaring', true); }
       if (r.w.mesh) r.w.mesh.position.y += Math.sin(r.t * 40) * 0.0008; // rattles on the floor
       const E = TH.Enemy; // he finds it: one stomp and it's done
       if (E.active && !(E.stunT > 0) && E.level() === r.level && Math.hypot(E.pos.x - r.x, E.pos.z - r.z) < 1.3) {

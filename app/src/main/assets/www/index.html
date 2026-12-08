@@ -80,6 +80,16 @@ button:focus-visible { outline: 2px solid var(--nicotine); outline-offset: 2px; 
 @keyframes tin { from { opacity: 0; transform: translateY(6px); } }
 .inv { position: absolute; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 5px; pointer-events: auto; max-width: min(60vw, 520px); overflow-x: auto; padding: 2px; opacity: .9; }
 #hud.touch #toasts { top: calc(64px + env(safe-area-inset-top)); }
+#tut { position: absolute; z-index: 30; left: calc(14px + env(safe-area-inset-left)); top: calc(58px + env(safe-area-inset-top)); width: min(400px, 46vw); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px 12px; pointer-events: none; color: var(--ink); }
+#tut.pop { animation: tutpop .35s ease-out; }
+@keyframes tutpop { from { transform: scale(.96); opacity: .4; } to { transform: scale(1); opacity: 1; } }
+#tut .tut-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; opacity: .8; }
+#tut b { display: block; font-family: var(--display); font-weight: 400; font-size: 22px; line-height: 1.1; margin: 2px 0 4px; }
+#tut p { margin: 0; font-size: 13px; line-height: 1.4; }
+#tut button { pointer-events: auto; }
+#tut-skip { background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 4px; padding: 6px 10px; font: inherit; font-size: 12px; }
+#tut-next { margin-top: 8px; background: var(--ink); color: #111; border: 0; border-radius: 4px; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 700; }
+body.tutorial #toasts { left: auto; right: calc(16px + env(safe-area-inset-right)); transform: none; align-items: flex-end; max-width: 44vw; }
 #hud.touch .inv { bottom: auto; top: calc(6px + env(safe-area-inset-top)); left: auto; right: calc(60px + env(safe-area-inset-right)); transform: none; max-width: 45vw; }
 .slot { width: 40px; height: 40px; flex: none; border-radius: 4px; border: 1px solid var(--line); background: rgba(16,14,10,.45); display: grid; place-items: center; padding: 6px; }
 .slot svg { width: 100%; height: 100%; }
@@ -202,7 +212,7 @@ button:focus-visible { outline: 2px solid var(--nicotine); outline-offset: 2px; 
     <div class="diffs" id="diffs" role="group" aria-label="Difficulty"></div>
     <p class="diff-blurb" id="diff-blurb"></p>
     <button class="btn go" id="btn-play">Wake up</button>
-    <div class="row"><button class="btn ghost" id="btn-settings">Settings</button><button class="btn ghost" id="btn-howto">How to play</button></div>
+    <div class="row"><button class="btn ghost" id="btn-settings">Settings</button><button class="btn ghost" id="btn-howto">How to play</button><button class="btn ghost" id="btn-tutorial">Tutorial</button></div>
     <p class="fine">Prototype 0.1 · headphones recommended</p>
   </div>
 </section>
@@ -224,6 +234,7 @@ button:focus-visible { outline: 2px solid var(--nicotine); outline-offset: 2px; 
   </div>
 </section>
 
+<div id="tut" hidden><div class="tut-top"><span id="tut-n"></span><button id="tut-skip" type="button">Skip tutorial</button></div><b id="tut-t"></b><p id="tut-d"></p><button id="tut-next" type="button" hidden>Keep exploring</button></div>
 <section id="howto" class="screen dim-bg" hidden>
   <div class="panel">
     <h2>How to play</h2>
@@ -334,6 +345,9 @@ button:focus-visible { outline: 2px solid var(--nicotine); outline-offset: 2px; 
 <script src="js/puzzles.js"></script>
 <script src="js/game.js"></script>
 <script src="js/extras.js"></script>
+<script src="js/noisy.js"></script>
+<script src="js/weather.js"></script>
+<script src="js/tutorial.js"></script>
 <script src="js/tapes.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>

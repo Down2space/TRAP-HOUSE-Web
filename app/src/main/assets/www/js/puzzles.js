@@ -48,6 +48,7 @@
       if (TH.Openables) TH.Openables.register();
       if (TH.Weapons) TH.Weapons.register();
       if (TH.Details && TH.Details.register) TH.Details.register();
+      if (TH.Noisy) TH.Noisy.register();
       (TH.House.toilets || []).forEach((t) => {
         let last = -99;
         TH.Interact.add({ x: t.x, z: t.z, level: t.level, y: t.level * TH.House.H + 0.5, r: 1.4, prompt: () => 'FLUSH THE TOILET', short: 'FLUSH',

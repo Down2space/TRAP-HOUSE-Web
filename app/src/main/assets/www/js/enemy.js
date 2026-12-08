@@ -6,10 +6,10 @@
 
   /* ---------- Noise system ---------- */
   TH.Noise = {
-    emit(x, z, level, radius, desc) {
+    emit(x, z, level, radius, desc, src) { // src: a thing making noise on its own (TV, radio, taps) - thunder doesn't hide those
       if (radius <= 0) return;
       TH.Bus.emit('noise', { x, z, level, radius, desc });
-      if (TH.Enemy.active) TH.Enemy.hear({ x, z, level, radius, desc });
+      if (TH.Enemy.active) TH.Enemy.hear({ x, z, level, radius, desc, src });
     },
   };
 
@@ -322,7 +322,8 @@
 
     hear(n) {
       if (!this.active || this.stunT > 0 || this.state === 'chase' || this.state === 'capture') return;
-      if (this.earDist(n) > n.radius * this.diff.hear * 0.9) return; // he hears what's reasonably close; muffled noises through several walls get lost
+      const mask = n.src ? 0 : TH.state.thunderMask || 0; // a thunder clap drowns out your own noise for a moment
+      if (this.earDist(n) > n.radius * this.diff.hear * 0.9 * (1 - mask)) return; // he hears what's reasonably close; muffled noises through several walls get lost
       this.setState('investigate'); this.wait = 0;
       this.goTo(n.x, n.z, n.level);
       const room = TH.House.roomAt(n.x, n.z, n.level); this.noiseRoom = room || null; this.roomLooks = room ? TH.Grid.pointsIn(room, 1 + (Math.random() < 0.5 ? 1 : 0)) : [];

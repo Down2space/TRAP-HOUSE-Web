@@ -38,10 +38,11 @@
     TH.Drips.init(scene);
     TH.Lights.init(scene);
     TH.Input.init(canvas);
-    TH.UI.init();
+    TH.UI.init(); if (TH.Tutorial) TH.Tutorial.init();
     TH.PBR.convert(scene);
     TH.Linear.fix(scene);
     TH.Atmos.build(scene);
+    if (TH.Weather) TH.Weather.build(scene);
     TH.Shadows.init(renderer, scene);
     camera.position.set(0.5, 1.7, 5.5); TH.Lights.update(0, 0);
     TH.Env.build(renderer, scene);
@@ -56,7 +57,11 @@
     const E = TH.Enemy; E.model.root.visible = true; E.pos.set(1.6, 0, -8.4); E.y = 0; E.face = 0; E.state = 'patrol';
 
     window.addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); TH.FX.resize(); });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) TH.UI.pause(); });
+    // minimising or switching apps pauses the run (it is still there when you come back); closing the app ends it - there is no save
+    const away = () => { TH.UI.pause(); try { if (TH.Audio.ctx && TH.Audio.ctx.state === 'running') TH.Audio.ctx.suspend(); } catch (e) {} };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) away(); else TH.Audio.resume(); });
+    window.addEventListener('blur', () => { if (TH.state.mode === 'play') away(); });
+    window.addEventListener('focus', () => TH.Audio.resume());
 
     const clock = new THREE.Clock(); let t = 0;
     function frame() {
@@ -113,9 +118,13 @@
       TH.Drips.update(dt);
       TH.Lights.update(dt, t);
       TH.Details.update(t);
+      if (TH.Noisy) TH.Noisy.update(dt);
       if (TH._dirty || (TH._lf = (TH._lf || 0) + 1) % 240 === 0) { TH._dirty = false; TH.PBR.convert(scene); TH.Linear.fix(scene); } // new items/locks/shards only
       TH.Perf.update(rawDt);
       TH.Atmos.update(t);
+      if (TH.Weather) TH.Weather.update(dt, t);
+      if (TH.Ambience) TH.Ambience.update(dt);
+      if (TH.Tutorial) TH.Tutorial.update(dt);
       TH.Outside.update(t); if (TH.Grounds) TH.Grounds.update(t);
       TH.Garage.update(dt, t);
       TH.Hands.update(dt, t);

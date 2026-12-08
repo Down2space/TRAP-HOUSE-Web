@@ -414,7 +414,8 @@
       const wood = H.woodMat(0x5a3418); H.addMesh(TH.Tex.boxUV(new THREE.BoxGeometry(0.7, 1.05, 0.38), 0.7, 1.05, 0.38, 1), wood, 0, 0.525, 0, g);
       const top = H.addMesh(new THREE.CylinderGeometry(0.35, 0.35, 0.38, 20, 1, false, 0, Math.PI), wood, 0, 1.05, 0, g); top.rotation.set(Math.PI / 2, 0, Math.PI / 2); top.scale.set(1, 1, 0.5);
       H.addMesh(new THREE.PlaneGeometry(0.46, 0.42), H.fabricMat(0x8a7a50), 0, 0.5, 0.195, g);
-      H.addMesh(new THREE.PlaneGeometry(0.3, 0.08), new THREE.MeshBasicMaterial({ color: 0x5a4a20 }), 0, 0.88, 0.195, g);
+      const dial = H.addMesh(new THREE.PlaneGeometry(0.3, 0.08), new THREE.MeshBasicMaterial({ color: 0x5a4a20 }), 0, 0.88, 0.195, g); dial.userData.dynamic = true;
+      D.radioSet = { x, z, level, fx: Math.sin(ry), fz: Math.cos(ry), dial }; // Noisy makes it switchable
       [-0.1, 0.1].forEach((dx) => H.addMesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 12), H.lam(0x2a1a0e), dx, 0.78, 0.2, g).rotation.x = Math.PI / 2);
       TH.Col.addRect(level, x, z, 0.5, 0.75, false);
     },
@@ -483,7 +484,7 @@
         if (!on && T._wasOn !== false) { T.ctx.fillStyle = '#060606'; T.ctx.fillRect(0, 0, 96, 72); T.tex.needsUpdate = true; }
         T._wasOn = on; T.fix.power = on ? (T.state === 'loud' ? 0.6 : 0.42) * (0.75 + Math.random() * 0.25) : 0;
         if (T.state === 'loud' && TH.state.mode === 'play') {
-          T.noiseT -= 1 / 60; if (T.noiseT <= 0) { T.noiseT = 2.4; TH.Audio.play('static', { x: T.x, y: 0.7, z: T.z }, 34); TH.Noise.emit(T.x, T.z, T.level, 38, 'a television blaring static'); }
+          T.noiseT -= 1 / 60; if (T.noiseT <= 0) { T.noiseT = 2.4; TH.Audio.play('static', { x: T.x, y: 0.7, z: T.z }, 34); TH.Noise.emit(T.x, T.z, T.level, 38, 'a television blaring static', true); }
           const E = TH.Enemy; if (E && E.active && E.level() === T.level && Math.hypot(E.pos.x - T.x, E.pos.z - T.z) < 1.7) { T.state = 'off'; TH.Audio.play('grunt', E.mouth(), 22); TH.Audio.play('handle', { x: T.x, y: 0.8, z: T.z }, 10); }
         }
       }

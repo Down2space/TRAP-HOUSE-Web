@@ -78,6 +78,7 @@
     pause() { if (TH.state.mode !== 'play' || TH.state.caught) return; this.open('pause'); },
 
     toMenu() {
+      if (TH.Tutorial && TH.Tutorial.on) TH.Tutorial.stop();
       TH.state.mode = 'menu'; TH.Audio.setChase(false);
       ['hud', 'mobile', 'touch-layer', 'hidden-ov'].forEach((k) => ($(k).hidden = true));
       $('chase').classList.remove('on');

@@ -245,6 +245,14 @@
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       o.connect(g); g.connect(this._out(pan)); o.start(t); o.stop(t + dur + 0.05);
     },
+    // a steady wash of noise (running water, rain): fades in and out instead of decaying, so back-to-back chunks join up
+    wash(dur, vol, freq, q, type) {
+      if (!this.ctx || vol <= 0.001) return; const t = this.ctx.currentTime;
+      const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
+      const f = this.ctx.createBiquadFilter(); f.type = type || 'bandpass'; f.frequency.value = freq || 1000; f.Q.value = q || 1;
+      const g = this.ctx.createGain(); const fd = Math.min(0.6, dur * 0.35); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + fd); g.gain.setValueAtTime(vol, t + dur - fd); g.gain.linearRampToValueAtTime(0, t + dur); // chunks cross-fade into each other
+      s.connect(f); f.connect(g); g.connect(this._out(0)); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+    },
     noise(dur, vol, freq, q, pan, type, delay) {
       if (!this.ctx || vol <= 0.001) return; const t = this.ctx.currentTime + (delay || 0);
       const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf;
@@ -326,6 +334,23 @@
         case 'crawl': this.noise(0.4, 0.06, 700, 0.6); break;
         // a cheap wind-up radio: a tinny note of an old tune through a lot of static (the note comes in on the position object)
         case 'radio': { const q = this._pos || {}; const f = q.note || 440; this.tone(f, 0.22, 'square', 0.035 * v, null, p); this.tone(f * 0.5, 0.22, 'triangle', 0.03 * v, null, p); this.noise(0.24, 0.025 * v, 2600, 0.6, p); break; }
+        // the radio cabinets: a warmer old tune than the wind-up set, with a crackle under it
+        case 'tune': { const q = this._pos || {}, f = q.note || 440, d = q.d || 0; this.tone(f, 0.26, 'triangle', 0.12 * v, null, p, d); this.tone(f * 2, 0.2, 'square', 0.02 * v, null, p, d); this.tone(f * 0.5, 0.26, 'sine', 0.08 * v, null, p, d); this.noise(0.26, 0.02 * v, 3000, 0.5, p, null, d); break; }
+        case 'crackle': { const d = (this._pos && this._pos.d) || 0; for (let i = 0; i < 5; i++) this.noise(0.02, 0.05 * v, 2500 + Math.random() * 3000, 2, p, null, d + Math.random() * 0.25); this.noise(0.26, 0.03 * v, 3000, 0.4, p, null, d); break; }
+        // running water: a tap is a thin hiss with a trickle, a shower/bath is a wide roar
+        case 'tap': this.wash(1.7, 0.07 * v, 3200, 0.7); this.wash(1.7, 0.045 * v, 900, 1.2); for (let i = 0; i < 6; i++) this.tone(900 + Math.random() * 900, 0.03, 'sine', 0.012 * v, null, p, Math.random() * 1.5); break;
+        case 'shower': this.wash(1.7, 0.08 * v, 2400, 0.35); this.wash(1.7, 0.04 * v, 7000, 0.6); this.wash(1.7, 0.035 * v, 500, 0.8); break;
+        // night ambience
+        case 'cricket': { const f = 4300 + Math.random() * 500, n = 2 + Math.floor(Math.random() * 3), a = this._pos ? 0.9 * v : this.k || 0.05; for (let i = 0; i < n; i++) this.tone(f, 0.04, 'sine', a, null, (Math.random() - 0.5) * 1.4, i * 0.06); break; } // unplaced: all around you, quieter indoors
+        case 'howl': this.tone(360, 0.7, 'sine', 0.22 * v, 640, p); this.tone(640, 1.7, 'sine', 0.22 * v, 520, p, 0.7); this.tone(720, 0.7, 'triangle', 0.05 * v, 1280, p); this.tone(1280, 1.7, 'triangle', 0.04 * v, 1040, p, 0.7); this.tone(520, 0.9, 'sine', 0.15 * v, 380, p, 2.35); break;
+        case 'scurry': { const n = 7 + Math.floor(Math.random() * 9); for (let i = 0; i < n; i++) this.noise(0.018, 0.14 * v, 3500 + Math.random() * 3000, 3, p, null, i * (0.04 + Math.random() * 0.05)); break; }
+        case 'settle': this.tone(120 + Math.random() * 60, 0.7, 'sawtooth', 0.06 * v, 90 + Math.random() * 30, p); this.noise(0.5, 0.07 * v, 400, 3, p); break; // the house groaning as it cools
+        // weather (not positional: the sky is everywhere). this.k carries how close/strong it is.
+        case 'thunder': { const k = this.k || 0.5, out = TH.Lights.out || 0, damp = out > 0.5 ? 1 : 0.6;
+          if (k > 0.6) this.noise(0.35, 0.5 * k * damp, 2500, 0.4, 0, 'highpass'); // the crack of a close one
+          for (let i = 0; i < 4; i++) this.noise(2.5 + k * 2, (0.18 + 0.35 * k) * damp / (i + 1), 90 + Math.random() * 120, 0.7, 0, 'lowpass', 0.1 + i * (0.4 + Math.random() * 0.5));
+          this.tone(45, 2.5, 'sine', 0.2 * k * damp, 32, 0, 0.1); break; }
+        case 'gust': { const k = this.k || 0.5, out = TH.Lights.out || 0; this.noise(3.5, (0.06 + 0.1 * k) * (out > 0.5 ? 1 : 0.5), 500 + Math.random() * 400, 0.5, 0, 'bandpass'); this.noise(3, 0.04 * k, 180, 0.7, 0, 'lowpass', 0.4); break; }
         case 'wind': for (let i = 0; i < 6; i++) this.fx('metalClick', 0.18 * v, { rate: 2.2 + Math.random() * 0.4, delay: i * 0.07 }); break; // ratchet of the wind-up key
         case 'fire': this.noise(0.12 + Math.random() * 0.2, (0.08 + Math.random() * 0.1) * v, 900 + Math.random() * 2400, 0.7, p); if (Math.random() < 0.4) this.noise(0.03, 0.2 * v, 3500, 3, p, null, Math.random() * 0.1); this.noise(0.5, 0.06 * v, 140, 0.5, p, 'lowpass'); break;
         case 'whoosh': this.noise(1.2, 0.5 * v, 300, 0.4, p, 'lowpass'); this.noise(0.9, 0.25 * v, 1800, 0.6, p); this.tone(60, 1.0, 'sine', 0.2 * v, 40, p); break;

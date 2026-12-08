@@ -43,7 +43,7 @@
       TH.Inventory.reset();
       TH.Interact.clear();
       TH.Doors.register();
-      TH.state.taserCharges = 0; TH.Puzzles.setup(); TH.state.limpT = 0; if (TH.Traps) TH.Traps.reset();
+      TH.state.taserCharges = 0; TH.Puzzles.setup(); if (TH.Weather) TH.Weather.reset(); TH.state.limpT = 0; if (TH.Traps) TH.Traps.reset();
       TH.Lights.applyDifficulty();
       TH.Player.spawn(TH.House.playerSpawn);
       TH.Enemy.spawn(TH.Enemy.farSpawn());
@@ -69,6 +69,7 @@
       if (TH.state.day > TH.state.maxDays) { this.gameOver(); return; }
       TH.state.caught = false;
       TH.Player.spawn(TH.House.playerSpawn); if (TH.Replay) TH.Replay.buf = [];
+      if (TH.Weather) TH.Weather.reset();
       // he changes his habits: starts somewhere else, and a random door on your floor gets slammed shut
       TH.Enemy.spawn(TH.Enemy.farSpawn()); TH.state.limpT = 0; if (TH.Traps) TH.Traps.reset(); // overnight he resets his traps
       TH.Doors.list.forEach((d) => { if (d.kind === 'door' && Math.random() < 0.35) TH.Doors.setOpen(d, false, null, true); });
