@@ -192,6 +192,12 @@
       return k;
     },
     speaking() { return !!this.voiceNode; },
+    // how loud his voice is right now (0..1), for his jaw
+    voiceLevel() {
+      const an = this.voiceAn; if (!an) return 0;
+      const d = this._vd || (this._vd = new Float32Array(512)); an.getFloatTimeDomainData(d);
+      let e = 0; for (let i = 0; i < d.length; i++) e += d[i] * d[i]; return Math.min(1, Math.sqrt(e / d.length) * 6);
+    },
     // he says a line from where he's standing; it keeps tracking him (and the walls between you) while he talks
     say(posFn, range) {
       if (!this.ctx || !this.bufs.tim || this.voiceNode) return false;
@@ -199,6 +205,7 @@
       const src = c.createBufferSource(); src.buffer = this.bufs.tim; src.playbackRate.value = 0.97 + Math.random() * 0.05;
       const f = c.createBiquadFilter(), f2 = c.createBiquadFilter(), pn = c.createPanner(), g = c.createGain(), dry = c.createGain(), wet = c.createGain();
       f.type = f2.type = 'lowpass'; f.Q.value = 0.6; f2.Q.value = 0.5; pn.panningModel = TH.settings.quality === 'low' ? 'equalpower' : 'HRTF'; pn.distanceModel = 'linear'; pn.rolloffFactor = 0;
+      const an = c.createAnalyser(); an.fftSize = 512; src.connect(an); this.voiceAn = an; // his lips follow this
       src.connect(f); f.connect(f2); f2.connect(pn); pn.connect(g); g.connect(dry); dry.connect(this.master); if (this.verb) { g.connect(wet); wet.connect(this.verb); }
       const upd = (first) => {
         const s = this.spatial(posFn(), range || 34), t = c.currentTime, tc = first ? 0.001 : 0.05;
@@ -209,7 +216,7 @@
       upd(true);
       const iv = setInterval(() => upd(false), 60);
       this.voiceNode = src;
-      src.onended = () => { clearInterval(iv); [src, f, f2, pn, g, dry, wet].forEach((nd) => { try { nd.disconnect(); } catch (e) {} }); if (this.voiceNode === src) this.voiceNode = null; };
+      src.onended = () => { clearInterval(iv); [src, f, f2, pn, g, dry, wet].forEach((nd) => { try { nd.disconnect(); } catch (e) {} }); if (this.voiceNode === src) { this.voiceNode = null; this.voiceAn = null; } try { an.disconnect(); } catch (e) {} };
       src.start(c.currentTime + 0.02, off, len);
       return true;
     },

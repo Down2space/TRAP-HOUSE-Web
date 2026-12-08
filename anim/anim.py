@@ -82,12 +82,14 @@ def pose(ob, frame, hips, fwd, up, bend=0.0, twist=0.0, side=0.0, head=(0, 0, 0)
         set_local(ob, 'hand' + sd, eul(*(wrist[sd] if wrist and sd in wrist else (0, 0, 0))))
     bpy.context.view_layer.update()
     nm = ob.name
-    for sd, k in (('L', 0), ('R', 1)):
+    # Tim's rig names its sides as they sit in his rest pose (facing +z), so once he turns round to face the bed his
+    # 'R' bones are on his anatomical left: give each target to the limb that is actually on that side
+    for sd, k in ((('L', 1), ('R', 0)) if ob is TM else (('L', 0), ('R', 1))):
         if hands: bpy.data.objects['%s_hand%s' % (nm, sd)].location = G2B(hands[k])
         if feet: bpy.data.objects['%s_foot%s' % (nm, sd)].location = G2B(feet[k])
         if elbows: bpy.data.objects['%s_elbow%s' % (nm, sd)].location = G2B(elbows[k])
         if knees: bpy.data.objects['%s_knee%s' % (nm, sd)].location = G2B(knees[k])
-    ob['curlL'], ob['curlR'] = curl
+    ob['curlL'], ob['curlR'] = (curl[::-1] if ob is TM else curl)
     if ob is DY: point_feet(ob)
     # keys
     for pb in ob.pose.bones:
@@ -215,7 +217,7 @@ elif CLIP == 'pullOut':
     pose(DY, 90, (-0.45, 0.34, 1.65), (0, 1, 0), (0, 0.3, -1), bend=0.55, head=(0.6, 0.1, 0), hands=[V(-0.6, 0.62, 1.35), V(-0.32, 0.66, 1.38)],
          feet=[V(-0.7, 0.1, 2.15), ank(90)], knees=[V(-0.7, 1.0, 1.9), V(-0.3, 1.0, 2.0)], elbows=[V(-1.0, 0.2, 1.4), V(0.2, 0.2, 1.4)], curl=(0.3, 0.3))
     # ---- him: comes round to the foot of the bed, kneels, peers under, grabs your ankle and drags you out
-    TH = 1.075
+    TH = 1.05   # the new Tim (MakeHuman body): hips 1.05 m standing, arms 0.56 m
     def tim(frame, hips, tilt=0.1, bend=0.3, head=(0, 0, 0.16), hands=None, feet=None, elbows=None, knees=None, curl=(0.25, 0.25), jaw=0.06):
         fwd = V(0, 0, -1); up = V(0, 1, 0) * math.cos(tilt) + fwd * math.sin(tilt)
         f, u, r = frame_basis(fwd, (0, 1, 0), TM); base = V(hips[0], 0, hips[2])
@@ -226,17 +228,17 @@ elif CLIP == 'pullOut':
     X = -0.45
     tim(0, (X, TH, 1.85), feet=[V(X - 0.13, 0.13, 1.9), V(X + 0.13, 0.13, 1.9)])
     tim(8, (X, TH - 0.1, 1.85), tilt=0.3, bend=0.4, feet=[V(X - 0.15, 0.13, 1.75), V(X + 0.15, 0.13, 1.95)], head=(0.4, 0.0, 0.2))
-    kneel_feet = [V(X - 0.2, 0.13, 1.4), V(X + 0.15, 0.12, 2.6)]
-    kneel_knees = [V(X - 0.3, 1.2, 0.6), V(X + 0.15, -1.5, 1.9)]
-    tim(18, (X, 0.38, 1.98), tilt=0.9, bend=0.8, feet=kneel_feet, knees=kneel_knees, head=(-0.6, 0.0, 0.7), jaw=0.3,
-        hands=[V(X - 0.35, 0.06, 1.45), V(X + 0.3, 0.15, 1.5)], elbows=[V(X - 1.0, 0.8, 1.8), V(X + 1.0, 0.8, 1.8)])
-    tim(26, (X, 0.36, 1.98), tilt=1.15, bend=1.0, feet=kneel_feet, knees=kneel_knees, head=(-1.05, 0.0, 0.85), jaw=0.42,
-        hands=[V(X - 0.35, 0.06, 1.4), V(X + 0.2, 0.08, 1.25)], elbows=[V(X - 1.0, 0.8, 1.8), V(X + 0.8, 1.0, 1.5)], curl=(0.25, 0.0))
-    tim(32, (X, 0.35, 1.96), tilt=1.15, bend=1.0, feet=kneel_feet, knees=kneel_knees, head=(-1.05, 0.0, 0.85), jaw=0.5,
-        hands=[V(X - 0.35, 0.06, 1.4), ank(32) + V(0.0, 0.04, 0.03)], elbows=[V(X - 1.0, 0.8, 1.8), V(X + 0.6, 1.2, 1.4)], curl=(0.25, 0.0))
-    tim(35, (X, 0.35, 1.96), tilt=1.15, bend=1.0, feet=kneel_feet, knees=kneel_knees, head=(-1.0, 0.0, 0.8), jaw=0.5,
-        hands=[V(X - 0.35, 0.06, 1.4), ank(35) + V(0.0, 0.04, 0.03)], elbows=[V(X - 1.0, 0.8, 1.8), V(X + 0.6, 1.2, 1.4)], curl=(0.25, 1.0))
-    tim(52, (X, 0.5, 2.25), tilt=0.9, bend=0.6, feet=[V(X - 0.2, 0.13, 1.75), V(X + 0.15, 0.13, 2.65)], knees=[V(X - 0.3, 1.0, 1.2), V(X + 0.2, 0.6, 3.2)], head=(-0.2, 0.0, 0.4), jaw=0.45,
+    kneel_feet = [V(X - 0.2, 0.13, 1.22), V(X + 0.15, 0.12, 2.12)]
+    kneel_knees = [V(X - 0.3, 1.2, 0.4), V(X + 0.15, -1.5, 1.5)]
+    tim(18, (X, 0.55, 1.66), tilt=0.9, bend=0.8, feet=kneel_feet, knees=kneel_knees, head=(-0.6, 0.0, 0.7), jaw=0.3,
+        hands=[V(X - 0.35, 0.06, 1.2), V(X + 0.3, 0.15, 1.2)], elbows=[V(X - 1.0, 0.8, 1.5), V(X + 1.0, 0.8, 1.5)])
+    tim(26, (X, 0.5, 1.62), tilt=1.15, bend=1.0, feet=kneel_feet, knees=kneel_knees, head=(-1.05, 0.0, 0.85), jaw=0.42,
+        hands=[V(X - 0.35, 0.06, 1.15), V(X + 0.2, 0.08, 1.0)], elbows=[V(X - 1.0, 0.8, 1.5), V(X + 0.8, 1.0, 1.3)], curl=(0.25, 0.0))
+    tim(32, (X, 0.5, 1.6), tilt=1.15, bend=1.0, feet=kneel_feet, knees=kneel_knees, head=(-1.05, 0.0, 0.85), jaw=0.5,
+        hands=[V(X - 0.35, 0.06, 1.15), ank(32) + V(0.0, 0.04, 0.03)], elbows=[V(X - 1.0, 0.8, 1.5), V(X + 0.6, 1.2, 1.2)], curl=(0.25, 0.0))
+    tim(35, (X, 0.5, 1.6), tilt=1.15, bend=1.0, feet=kneel_feet, knees=kneel_knees, head=(-1.0, 0.0, 0.8), jaw=0.5,
+        hands=[V(X - 0.35, 0.06, 1.15), ank(35) + V(0.0, 0.04, 0.03)], elbows=[V(X - 1.0, 0.8, 1.5), V(X + 0.6, 1.2, 1.2)], curl=(0.25, 1.0))
+    tim(52, (X, 0.6, 2.05), tilt=0.85, bend=0.6, feet=[V(X - 0.2, 0.13, 1.7), V(X + 0.15, 0.13, 2.45)], knees=[V(X - 0.3, 1.0, 1.1), V(X + 0.2, 0.6, 3.0)], head=(-0.2, 0.0, 0.4), jaw=0.45,
         hands=[V(X - 0.4, 0.3, 1.75), ank(52) + V(0.0, 0.05, 0.03)], elbows=[V(X - 1.0, 0.8, 2.2), V(X + 1.0, 0.6, 2.2)], curl=(0.4, 1.0))
     tim(64, (X, 0.65, 2.55), tilt=0.75, bend=0.45, feet=[V(X - 0.2, 0.13, 2.2), V(X + 0.18, 0.13, 2.9)], knees=[V(X - 0.3, 1.0, 1.6), V(X + 0.3, 0.8, 3.3)], head=(0.1, 0.0, 0.3), jaw=0.45,
         hands=[V(X - 0.4, 0.45, 2.05), ank(64) + V(0.0, 0.05, 0.03)], elbows=[V(X - 1.0, 0.8, 2.6), V(X + 1.0, 0.6, 2.6)], curl=(0.45, 1.0))
@@ -245,7 +247,7 @@ elif CLIP == 'pullOut':
     tim(90, (X, 0.95, 2.72), tilt=0.6, bend=0.55, feet=[V(X - 0.2, 0.13, 2.5), V(X + 0.18, 0.13, 3.0)], knees=[V(X - 0.3, 1.0, 1.9), V(X + 0.3, 1.0, 3.4)], head=(0.55, 0.0, 0.45), jaw=0.55,
         hands=[V(X - 0.3, 0.8, 1.75), ank(90) + V(0.0, 0.05, 0.03)], elbows=[V(X - 1.0, 1.2, 2.4), V(X + 1.0, 0.8, 2.6)], curl=(0.15, 1.0))
     for fr in range(34, 91, 2):
-        sc.frame_set(fr); bpy.data.objects['tim_handR'].location = G2B(ank(fr) + V(0.0, 0.05, 0.03)); bpy.data.objects['tim_handR'].keyframe_insert('location', frame=fr)
+        sc.frame_set(fr); bpy.data.objects['tim_handL'].location = G2B(ank(fr) + V(0.0, 0.05, 0.03)); bpy.data.objects['tim_handL'].keyframe_insert('location', frame=fr)
         bpy.data.objects['dylan_footR'].location = G2B(ank(fr)); bpy.data.objects['dylan_footR'].keyframe_insert('location', frame=fr)
 
 sc.frame_start, sc.frame_end = 0, END

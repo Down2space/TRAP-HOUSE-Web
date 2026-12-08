@@ -48,7 +48,7 @@
       R.bones.forEach(([, p, pos], i) => { const q = p < 0 ? [0, 0, 0] : R.bones[p][2]; bones[i].position.set(pos[0] - q[0], pos[1] - q[1], pos[2] - q[2]); if (p >= 0) bones[p].add(bones[i]); });
       const mat = src.material.clone(); mat.skinning = true; if (mat.map) mat.map.encoding = THREE.sRGBEncoding; mat.userData.noPBR = true;
       const skin = new THREE.SkinnedMesh(geo, mat); skin.frustumCulled = false; skin.castShadow = true; skin.receiveShadow = true;
-      const g = new THREE.Group(); g.name = 'timScan'; g.scale.setScalar(this.scale); g.position.z = 0.10 * this.scale;
+      const g = new THREE.Group(); g.name = 'timScan'; g.scale.setScalar(this.scale); g.position.z = (R.gz != null ? R.gz : 0.10) * this.scale;
       g.add(bones[0]); g.add(skin); m.root.add(g); g.updateMatrixWorld(true); skin.bind(new THREE.Skeleton(bones));
       m.body.traverse((o) => { if (o.isMesh || o.isSprite) o.visible = false; }); // the old block body (and its plank) is never drawn again
       const B = R.B, maps = {};
@@ -65,7 +65,7 @@
       }
       const fingers = {}; for (const s of ['R', 'L']) fingers[s] = R.fingers[s].map((f) => ({ b: f.b, ax: f.axes.map(V3) }));
       // the eye glints sit in his sockets
-      if (m.glowMat) [-1, 1].forEach((sd) => { const sp = new THREE.Sprite(m.glowMat); sp.scale.set(0.045, 0.045, 1); sp.position.set(sd * 0.035, 0.058, 0.088); /* deep in the sockets: brow and cheekbones hide it from the side */ bones[B.head].add(sp); });
+      if (m.glowMat) [-1, 1].forEach((sd, k) => { const sp = new THREE.Sprite(m.glowMat); sp.scale.set(0.045, 0.045, 1); if (R.eyes) sp.position.fromArray(R.eyes[k]); else sp.position.set(sd * 0.035, 0.058, 0.088); /* deep in the sockets: brow and cheekbones hide it from the side */ bones[B.head].add(sp); });
       m.scan = { g, skin, bones, B, maps, fingers, par: R.bones.map((b) => b[1]), rest0: bones[B.hips].position.clone(), Qm: bones.map(() => new THREE.Quaternion()), t0: performance.now() };
       if (TH.Linear) TH.Linear.fix(g);
     },
@@ -143,12 +143,12 @@
       const lean = (posed ? (m.torso.rotation.x - 0.22) * (1 - 0.6 * kk) : 0) + 0.06 + runS * 0.06 * a + P.lean;
       // his resting hunch: he folds forward through the belly and the ribs, from the belly button up to the shoulders; the neck and head
       // stay upright on top, so he looks straight ahead (eased off in a backbend)
-      const hunch = 0.42 * (1 - 0.5 * kk) * Math.max(0, 1 - P.back * 1.2), tuck = hunch * 0.3; // the pelvis tucks under as the back rounds
+      const hunch = (this.rig.hunch != null ? this.rig.hunch : 0.42) * (1 - 0.5 * kk) * Math.max(0, 1 - P.back * 1.2), tuck = hunch * 0.3; // the pelvis tucks under as the back rounds
 
       // ---- pelvis and a five-piece spine: the bend, the twist against the hips and the sway are spread through every segment,
       //      so his back curls and unwinds instead of hinging in one place
-      const yaw = sw * (0.12 + 0.07 * runS) * a;                            // hips swing forward with the leg
-      const roll = -cw * 0.045 * a * (1 - 0.5 * runS), shift = -cw * 0.022 * a * (1 - runS); // weight onto the planted leg, the free hip drops
+      const yaw = sw * (0.19 + 0.08 * runS) * a;                            // hips swing forward with the leg
+      const roll = -cw * 0.07 * a * (1 - 0.5 * runS), shift = -cw * 0.032 * a * (1 - runS); // weight onto the planted leg, the free hip drops
       const br = S.br = (S.br || 0) + dt * (chase ? 3.4 : stun ? 2.6 : 1.45) * (1 + 0.6 * runS), breathe = Math.sin(br), depth = chase ? 1.8 : stun ? 1.4 : 1;
       const hipTilt = 0.03 * a + 0.04 * runS * a + (stun ? 0.1 : 0) + Math.cos(2 * ph) * 0.02 * a - P.back * 0.12;
       const hips = Qm[B.hips].identity().multiply(ry(yaw)).multiply(rz(roll + P.sway)).multiply(rx(hipTilt - tuck));
@@ -159,13 +159,15 @@
         Qm[b].copy(prevQ).multiply(rx(lean * kl - hipTilt * kl * 0.8 + extra - P.back * kb + hunch * kh)).multiply(ry(-yaw * ky * 1.2 + P.twist * ky)).multiply(rz(-roll * kr * 1.15 - P.sway * kr));
         prevQ = Qm[b];
       }
-      const hy = m.head.rotation.y * (1 - Math.min(1, Math.abs(P.hy) * 2)) + P.hy, hr = P.hr, hx = m.head.rotation.x - P.hp - (lean - P.lean) * 0.35 + P.lean * 0.2 + Math.cos(2 * ph) * 0.02 * a;
+      const hy = m.head.rotation.y * (1 - Math.min(1, Math.abs(P.hy) * 2)) + P.hy, hr = P.hr, hx = m.head.rotation.x - P.hp - (lean - P.lean) * 0.35 + P.lean * 0.2 + Math.cos(2 * ph) * 0.035 * a;
       Qm[B.neck1].copy(Qm[B.upperChest]).multiply(rx(-lean * 0.22 - breathe * 0.004 - P.back * 0.12 - hunch * 0.5)).multiply(ry(hy * 0.2 + yaw * 0.15)).multiply(rz(roll * 0.2 + hr * 0.3));
       Qm[B.neck2].copy(Qm[B.neck1]).multiply(rx(-lean * 0.23 + hx * 0.3 - P.back * 0.1 - hunch * 0.3)).multiply(ry(hy * 0.3 + yaw * 0.1)).multiply(rz(hr * 0.3));
       Qm[B.head].copy(Qm[B.neck2]).multiply(ry(hy * 0.5)).multiply(rz(hr * 0.4)).multiply(rx(hx * 0.7 - hunch * 0.15 + tuck));
       // jaw: hangs a touch open; gapes and works when he's after you, drops in the grab, slack when stunned
-      const jt = grab ? 0.42 : P.jaw > 0.06 ? P.jaw : chase ? 0.26 + 0.12 * Math.sin(t * 6.5) : stun ? 0.22 : 0.05 + 0.025 * Math.sin(t * 0.6);
-      S.jaw = (S.jaw || 0) + (jt - (S.jaw || 0)) * Math.min(1, dt * 8); bones[B.jaw].quaternion.setFromAxisAngle(X, S.jaw);
+      const jt = grab ? 0.42 : P.jaw > 0.06 ? P.jaw : chase ? 0.26 + 0.12 * Math.sin(t * 6.5) : stun ? 0.22 : (this.rig.v >= 2 ? 0.012 : 0.05) + 0.012 * Math.sin(t * 0.6);
+      const vl = TH.Audio.voiceLevel ? TH.Audio.voiceLevel() : 0; // talking: the jaw follows his voice
+      const jt2 = vl > 0.02 ? Math.max(jt * 0.5, 0.02 + vl * 0.2) : jt;
+      S.jaw = (S.jaw || 0) + (jt2 - (S.jaw || 0)) * Math.min(1, dt * (vl > 0.02 ? 18 : 8)); bones[B.jaw].quaternion.setFromAxisAngle(X, S.jaw);
       // ribs and belly breathe: the chest swells, then the belly a moment later
       const b2 = Math.sin(br - 0.7);
       bones[B.ribs].scale.set(1 + 0.025 * breathe * depth, 1 + 0.008 * breathe * depth, 1 + 0.05 * breathe * depth);
@@ -176,14 +178,14 @@
       const up = this._t1 || (this._t1 = new THREE.Quaternion()), fore = this._t2 || (this._t2 = new THREE.Quaternion());
       for (const s of ['R', 'L']) {
         const arm = s === 'R' ? m.armR : m.armL, side = s === 'R' ? 1 : -1, pSide = s === 'L' ? ph : ph + Math.PI;
-        const own = !(grab || kk > 0), al = (own ? -0.14 - Math.sin(pSide) * a * (0.26 + 0.24 * runS) : arm.rotation.x) + P.al[s]; // arms hang a little forward, always
+        const own = !(grab || kk > 0), al = (own ? -0.14 - Math.sin(pSide) * a * (0.42 + 0.26 * runS) : arm.rotation.x) + P.al[s]; // arms hang a little forward, always
         const fwd = Math.max(0, -al), swingV = ((S['pa' + s] === undefined ? al : S['pa' + s]) - al) / dt; S['pa' + s] = al;
         // collarbone: the shoulder rides forward and up as the arm comes forward, and lifts with each breath
-        const prot = Math.max(-0.12, Math.min(0.25, -al * 0.12)) + hunch * 0.2, elev = 0.1 * fwd + breathe * 0.015 * depth + (grab ? 0.1 : 0) - (stun ? 0.08 : 0) + P.sh[s];
+        const prot = Math.max(-0.12, Math.min(0.25, -al * 0.12)) + hunch * 0.2, elev = 0.1 * fwd + breathe * 0.015 * depth + (grab ? 0.1 : 0) - (stun ? 0.08 : 0) + P.sh[s] + (own ? 0.035 * a * Math.sin(pSide) : 0);
         Qm[B['clav' + s]].copy(Qm[B.upperChest]).multiply(rz(side * elev)).multiply(ry(-side * prot));
         up.copy(Qm[B['clav' + s]]).multiply(rx(al)).multiply(rz(out[s] + (grab ? -side * 0.18 : 0)));
         Qm[B['up' + s]].copy(up).multiply(maps['up' + s]);
-        const el = (own ? -0.38 - runS * a * 0.45 : arm.userData.elbow.rotation.x) - 0.12 - Math.max(0, -(al - P.al[s])) * 0.35 * (own ? 1 - runS * 0.6 : 0.4) + P.el[s];
+        const el = (own ? -0.42 - runS * a * 0.45 - 0.12 * a * Math.max(0, Math.sin(pSide + 0.6)) : arm.userData.elbow.rotation.x) - 0.12 - Math.max(0, -(al - P.al[s])) * 0.55 * (own ? 1 - runS * 0.6 : 0.4) + P.el[s];
         fore.copy(up).multiply(rx(el)).multiply(ry(-side * 0.3 + P.fy[s])); // the forearm turns the palm a little back toward the leg
         Qm[B['fore' + s]].copy(fore).multiply(maps['fore' + s]);
         const lag = Math.max(-0.35, Math.min(0.35, swingV * 0.05));
@@ -208,15 +210,15 @@
       const thigh = this._t3 || (this._t3 = new THREE.Quaternion()), shin = this._t4 || (this._t4 = new THREE.Quaternion());
       // down on one knee (setting a trap, or knocked down by the taser): his thighs are short and his shins long, so the block's
       // angles would sink his front foot through the floor; solve it instead — back knee resting on the floor, front foot flat
-      const KN = S.kneel || (S.kneel = this.kneelPose(S)), CR = { th: -0.1, kn: 0.22 }; // his crouch: knees never quite straighten
+      const KN = S.kneel || (S.kneel = this.kneelPose(S)), CR = { th: -0.12, kn: 0.27 }; // his crouch: knees never quite straighten
       // hip height: cancel the block's own bob/drop and use a smooth one — high at mid-stance when walking, low at landing when running
-      const bob = (Math.cos(2 * ph) * (0.018 * (1 - runS) - 0.04 * runS)) * a, rootOff = m.root.position.y - (E.y || 0);
+      const bob = (Math.cos(2 * ph) * (0.026 * (1 - runS) - 0.045 * runS)) * a, rootOff = m.root.position.y - (E.y || 0);
       bones[B.hips].position.copy(S.rest0); bones[B.hips].position.x += shift * (1 - kk) / this.scale; bones[B.hips].position.z += P.hipZ / this.scale;
       { const LT = KN.LT, LS = KN.LS, th0 = P.th + CR.th * (1 - kk), kn0 = P.kn + CR.kn * (1 - kk); bones[B.hips].position.y -= (LT + LS) - (LT * Math.cos(th0) + LS * Math.cos(th0 + kn0)); } bones[B.hips].position.y += (bob * (1 - kk) - rootOff) / this.scale + kk * (KN.hipY - S.rest0.y);
       for (const s of ['R', 'L']) {
         const p = s === 'L' ? ph : ph + Math.PI, pm = wrap(p), PI = Math.PI;
         // stride cycle (pm): 0 mid-stance, pi/2 leg back / toe-off, pi mid-swing, 3pi/2 leg forward / heel strike
-        const thW = 0.36 * Math.sin(p), knW = 0.08 + 0.72 * G(pm, 0.9 * PI, 0.38 * PI) + 0.12 * G(pm, 1.65 * PI, 0.22 * PI);
+        const thW = 0.42 * Math.sin(p), knW = 0.14 + 0.92 * G(pm, 0.9 * PI, 0.4 * PI) + 0.2 * G(pm, 1.65 * PI, 0.24 * PI);
         const thR = 0.56 * Math.sin(p) - 0.2 - 0.12 * G(pm, 1.25 * PI, 0.3 * PI), knR = 0.22 + 1.12 * G(pm, 0.95 * PI, 0.42 * PI) + 0.26 * G(pm, 1.62 * PI, 0.2 * PI);
         let th = a * (thW + (thR - thW) * runS) + P.th + tuck + CR.th * (1 - kk), kn = a * (knW + (knR - knW) * runS) + P.kn + CR.kn * (1 - kk);
         if (kk > 0) { const K = s === 'R' ? KN.back : KN.front; th += (K[0] - th) * kk; kn += (K[1] - kn) * kk; }
