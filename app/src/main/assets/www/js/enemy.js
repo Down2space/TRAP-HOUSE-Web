@@ -423,7 +423,7 @@
         }
         else {
           this.lostT += dt;
-          if (this.knowsHide && TH.state.hidden) { const h = this.knowsHide; this.setState('search'); this.goTo(h.enter.x, h.enter.z, h.level); this.searchFor = h; }
+          if (this.knowsHide && TH.state.hidden) { const h = this.knowsHide; this.setState('search'); const g = h.grab || h.enter; this.goTo(g.x, g.z, h.level); this.searchFor = h; }
           else if (TH.state.hidden || this.lostT > this.hunch) this.loseTrack();
           else if (this.lostT < 1.0) { // the first moment after you duck out of view: he saw which way you broke, so he follows
             this.trackT = (this.trackT || 0) - dt;

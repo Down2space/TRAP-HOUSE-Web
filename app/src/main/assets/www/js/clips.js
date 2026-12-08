@@ -39,6 +39,10 @@
       const h = M.head, e = this._e || (this._e = new THREE.Vector3()), q = this._q || (this._q = new THREE.Quaternion());
       h.updateMatrixWorld(true); e.set(0, 0.075, -0.1).applyMatrix4(h.matrixWorld); h.getWorldQuaternion(q);
       const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q), up = new THREE.Vector3(0, 1, 0).lerp(new THREE.Vector3(0, 1, 0).applyQuaternion(q), keepRoll == null ? 0.1 : keepRoll).normalize();
+      // never let the view go past straight up/down (that flips the picture upside down): keep a heading and cap the pitch at ~65 degrees
+      const hz = Math.hypot(fwd.x, fwd.z); if (hz > 0.25) this._hd = { x: fwd.x / hz, z: fwd.z / hz };
+      const hd = this._hd || { x: fwd.x / (hz || 1), z: fwd.z / (hz || 1) }, pit = Math.max(this._minPit || -1.15, Math.min(1.15, Math.atan2(fwd.y, hz)));
+      fwd.set(hd.x * Math.cos(pit), Math.sin(pit), hd.z * Math.cos(pit)); up.set(0, 1, 0).lerp(new THREE.Vector3(0, 1, 0).applyQuaternion(q), Math.min(0.15, keepRoll == null ? 0.1 : keepRoll)).normalize();
       const m = new THREE.Matrix4().lookAt(new THREE.Vector3(), fwd, up); out.quaternion.setFromRotationMatrix(m); out.position.copy(e);
       return out;
     },
@@ -52,7 +56,13 @@
       c.t = Math.min(c.dur, c.t + dt); const ov = document.getElementById('hidden-ov'); if (ov) ov.hidden = true;
       this.poseMan(M, c.name, c.t, c.spot);
       const v = this._cv || (this._cv = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() });
-      this.eye(M, v, c.name === 'pullOut' ? Math.min(0.5, Math.max(0.1, (c.t - 1.25) * 0.8)) : 0.1); // the world tips over as he drags you
+      this._hd = c.t === dt || c.t <= dt ? null : this._hd; this._minPit = c.name === 'pullOut' ? -1.15 : -0.5; this.eye(M, v, 0.15); this._minPit = 0;
+      if (c.t > dt && this._svq) v.quaternion.copy(this._svq.slerp(v.quaternion, 1 - Math.exp(-14 * dt))); this._svq = v.quaternion.clone(); // smooth out head bobs
+      if (c.name === 'pullOut' && TH.Enemy.model && TH.Enemy.model.scan) { // rolled onto your back, you look down your body at him
+        const k = Math.max(0, Math.min(1, (c.t - 1.95) / 0.6)), w = k * k * (3 - 2 * k);
+        if (w > 0) { const S = TH.Enemy.model.scan, to = S.bones[S.B.head].getWorldPosition(new THREE.Vector3()); to.y -= 0.25; const lq = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(v.position, to, new THREE.Vector3(0, 1, 0)));
+          v.quaternion.slerp(lq, w * 0.85); }
+      }
       // ease in from wherever you were looking, and (crawling in) ease out into the hidden view at the end
       const kin = Math.min(1, c.t / 0.3), ein = kin * kin * (3 - 2 * kin);
       cam.position.copy(c.p0).lerp(v.position, ein); cam.quaternion.copy(c.q0).slerp(v.quaternion, ein);
@@ -74,7 +84,7 @@
       // his fingers: claw open, then shut tight on your ankle
       ['R', 'L'].forEach((sd) => { const cv = s.curl[sd === 'L' ? 0 : 1]; S.fingers[sd].forEach((Fg, k) => { const g = k === 0 ? 0.6 : 1;
         S.bones[Fg.b[0]].quaternion.setFromAxisAngle(Fg.ax[0], (0.95 * cv - 0.15 * (1 - cv)) * g); S.bones[Fg.b[1]].quaternion.setFromAxisAngle(Fg.ax[1], (1.05 * cv + 0.1) * g); S.bones[Fg.b[2]].quaternion.setFromAxisAngle(Fg.ax[2], (0.7 * cv + 0.15) * g); }); });
-      S.g.updateMatrixWorld(true);
+      m.root.updateMatrixWorld(true); // the root too: his walk code moved it earlier this frame
       // where he is, for everything else that asks
       const hp = S.bones[S.B.hips].getWorldPosition(this._th || (this._th = new THREE.Vector3())); E.pos.x = hp.x; E.pos.z = hp.z;
     },
@@ -82,7 +92,7 @@
       const E = TH.Enemy, P = TH.Player;
       E.clip = { name: 'pullOut', t: 0, spot, dur: this.len('pullOut') }; E.setState('capture'); E.path = []; E.doorWork = null;
       TH.Audio.setChase(false);
-      this.startPlayer('pullOut', spot, () => { E.clip = null; TH.Game.caught(true); });
+      this.startPlayer('pullOut', spot, () => TH.Game.caught(true));
       const at = (s, f) => setTimeout(() => { if (E.clip) f(); }, s * 1000), mouth = () => E.mouth();
       at(0.5, () => TH.Audio.play('enemyStep', { x: E.pos.x, y: spot.level * TH.House.H, z: E.pos.z }, 12));
       at(0.95, () => TH.Audio.play('mumble', mouth(), 10));

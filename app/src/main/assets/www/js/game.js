@@ -57,13 +57,14 @@
       if (TH.state.caught) return;
       TH.state.caught = true; TH.state.catches = (TH.state.catches || 0) + 1; TH.Input.unlock(); TH.haptic([400]);
       const P = TH.Player;
-      if (P.clip) { P.clip = null; } TH.state.clipAnim = false; if (TH.Enemy.clip) TH.Enemy.clip = null;
+      const held = !!(TH.Enemy.clip && TH.Enemy.clip.name === 'pullOut'); // dragged out: stay on the last frame (him holding your leg) under the CAUGHT screen
+      if (P.clip) { P.clip = null; } TH.state.clipAnim = false; if (TH.Enemy.clip && !held) TH.Enemy.clip = null; P.clipHold = held;
       if (P.hideSpot) { P.hideSpot = null; TH.state.hidden = false; }
       TH.Inventory.drop(true); // whatever was in your hand stays where you got caught
       TH.Audio.setChase(false); TH.Audio.play('sting');
       // turn to face him
       const E = TH.Enemy;
-      P.yaw = Math.atan2(-(E.pos.x - P.pos.x), -(E.pos.z - P.pos.z)); P.pitch = 0.18;
+      if (!held) { P.yaw = Math.atan2(-(E.pos.x - P.pos.x), -(E.pos.z - P.pos.z)); P.pitch = 0.18; }
       TH.UI.caught(fromHide, () => (TH.Replay ? TH.Replay.play(() => this.nextDay()) : this.nextDay()));
     },
 

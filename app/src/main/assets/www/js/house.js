@@ -208,6 +208,7 @@
       const side = { x: Math.cos(ry || 0), z: -Math.sin(ry || 0) }; // local +x in world space
       Hs.hideSpots.push({ type: 'bed', name: name || 'bed', level, x, z, bx: x, bz: z, bry: ry || 0, bw: w, bl: l,
         enter: { x: x + side.x * (w / 2 + 0.8), z: z + side.z * (w / 2 + 0.8) },
+        grab: { x: x + side.x * (w / 2 - 0.45) + Math.sin(ry || 0) * 1.85, z: z + side.z * (w / 2 - 0.45) + Math.cos(ry || 0) * 1.85 }, // Tim kneels at the foot end to drag you out
         cam: { x: x + side.x * (w / 2 - 0.35), z: z + side.z * (w / 2 - 0.35), y: yOf(level) + 0.22 },
         yaw: Math.atan2(-side.x, -side.z), r: Math.max(w, l) / 2 + 1.2 });
     }

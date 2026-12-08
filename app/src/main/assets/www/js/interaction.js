@@ -12,7 +12,7 @@
 
     update(dt) {
       const P = TH.Player, I = TH.Input;
-      if (!P.active || !P.canControl() || TH.state.hidden) { this.current = null; this.progress = 0; this.holding = false; TH.UI.setPrompt(null); return; }
+      if (!P.active || !P.canControl() || TH.state.hidden || TH.state.clipAnim) { this.current = null; this.progress = 0; this.holding = false; TH.UI.setPrompt(null); return; }
       const f = P.forward(), lv = P.level();
       let best = null, bestScore = 1e9, bestLabel = null;
       for (const it of this.list) {

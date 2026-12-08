@@ -32,6 +32,7 @@
     },
 
     spawn(sp) {
+      this.clipHold = false; if (TH.Enemy) TH.Enemy.clip = null;
       this.pos.set(sp.x, 0, sp.z); this.y = sp.level * TH.House.H; this.yaw = sp.yaw || 0; this.pitch = -0.05;
       this.vx = this.vz = 0; this.crouch = false; this.active = true; this.hideSpot = null; TH.state.hidden = false;
       TH.Bus.emit('crouch', false);
@@ -72,6 +73,7 @@
 
     update(dt, t) {
       if (TH.state.cinematic) return; // the car owns the camera
+      if (this.clipHold && TH.state.caught) { this.vm.visible = false; return; } // lying on the floor where he dragged you, looking up at him
       if (this.clip) { TH.Clips.updatePlayer(dt); this.vm.visible = false; this.moveMag = 0; this.speed = 0; this.vx = this.vz = 0; return; } // crawling under / out from a bed, or being dragged out
       if (TH.state.travel) {
         const tr = TH.state.travel; tr.t = Math.min(1, tr.t + dt / tr.dur);
