@@ -29,8 +29,51 @@ button:focus-visible { outline: 2px solid var(--nicotine); outline-offset: 2px; 
 /* ---------- Main menu ---------- */
 #menu { background: radial-gradient(ellipse at 50% 60%, rgba(11,10,8,0) 0%, rgba(11,10,8,.55) 55%, rgba(11,10,8,.92) 100%); justify-content: flex-start; }
 .menu-col { display: flex; flex-direction: column; gap: 14px; max-width: 520px; width: 100%; margin-left: clamp(0px, 6vw, 80px); }
-.logo { font-family: var(--display); font-size: clamp(64px, 15vw, 140px); line-height: 0.82; margin: 0; letter-spacing: 0.01em; color: var(--ink); text-shadow: 0 0 30px rgba(210,58,46,.25); }
-.logo span { display: block; color: var(--nicotine); }
+/* the title: rusted, water-stained letters on a dying sign */
+.brand { position: relative; display: flex; flex-direction: column; gap: 12px; }
+.logo { font-family: var(--display); font-size: clamp(64px, min(22vw, 24vh), 150px); line-height: .9; margin: 0; letter-spacing: .02em; display: flex; filter: drop-shadow(0 0 22px rgba(255,110,40,.32)) drop-shadow(0 3px 0 rgba(0,0,0,.6)); transition: filter .05s; }
+.logo span { display: inline-block; color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: radial-gradient(circle at 30% 70%, rgba(40,14,4,.85) 0 9%, transparent 22%), radial-gradient(circle at 70% 25%, rgba(60,22,6,.7) 0 6%, transparent 16%), repeating-linear-gradient(97deg, rgba(0,0,0,0) 0 7px, rgba(30,10,2,.25) 7px 8px), linear-gradient(180deg, #e7b25a 0%, #c9782b 38%, #8e3f16 70%, #4a1d08 100%);
+  background-size: 100% 100%; }
+.logo span:nth-child(2) { transform: translateY(.04em) rotate(2deg); }
+.logo span:nth-child(3) { transform: rotate(-1.5deg); }
+.logo span:nth-child(4) { transform: translateY(.02em) rotate(3deg); }
+.logo.dim { filter: drop-shadow(0 0 4px rgba(255,110,40,.1)) brightness(.45); }
+.logo.dim span:nth-child(3) { opacity: .25; }
+.logo-row { display: flex; align-items: flex-start; }
+.stamp { flex: none; margin: .6em 0 0 -6px; transform: rotate(-12deg); font: 700 clamp(13px, 2.2vh, 18px)/1.05 'Courier New', monospace; letter-spacing: .14em; color: #c8281e; border: 3px double #c8281e; padding: 6px 10px; opacity: .85; text-align: center;
+  -webkit-mask-image: repeating-radial-gradient(circle at 30% 40%, #000 0 3px, rgba(0,0,0,.55) 3px 4px); mask-image: repeating-radial-gradient(circle at 30% 40%, #000 0 3px, rgba(0,0,0,.55) 3px 4px); pointer-events: none; }
+.ctrl { display: flex; flex-direction: column; gap: 14px; }
+#menu.hush .menu-col { opacity: 0; pointer-events: none; }
+#menu .menu-col { transition: opacity 1.2s; }
+/* static between camera cuts */
+#static { position: fixed; inset: 0; z-index: 29; pointer-events: none; opacity: 0; mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .8 0 0 0 0 .8 0 0 0 0 .8 0 0 0 1.4 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+#static.on { animation: staticflash .32s steps(4) 1; }
+@keyframes staticflash { 0% { opacity: .9; background-position: 0 0; } 33% { opacity: .7; background-position: 40px 70px; } 66% { opacity: .5; background-position: 90px 20px; } 100% { opacity: 0; } }
+/* roaches running along the screen edge */
+#menu-roaches { position: fixed; inset: 0; z-index: 31; pointer-events: none; overflow: hidden; }
+.scr-roach { position: absolute; left: -13px; top: -19px; will-change: transform; }
+.scr-roach .l1 { animation: legs .09s steps(2) infinite; } .scr-roach .l2 { animation: legs .09s steps(2) infinite reverse; }
+.scr-roach.still .l1, .scr-roach.still .l2 { animation: none; }
+@keyframes legs { 0% { transform: translateY(-1.5px); } 100% { transform: translateY(1.5px); } }
+/* startup */
+#intro { position: fixed; inset: 0; z-index: 45; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: max(10vh, 40px); cursor: pointer; }
+#intro-cap { position: absolute; top: max(7vh, 20px); left: 0; right: 0; text-align: center; font-family: var(--display); font-size: clamp(34px, 9vh, 72px); color: #d9a24a; margin: 0; opacity: 0; letter-spacing: .06em; text-shadow: 0 0 18px rgba(0,0,0,.9); }
+#intro-skip { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 12px; color: rgba(236,228,210,.45); letter-spacing: .12em; text-transform: uppercase; margin: 8px 0 0; }
+/* waking up: eyelids */
+#wake { position: fixed; inset: 0; z-index: 44; pointer-events: auto; overflow: hidden; }
+#wake .lid { position: absolute; left: -10%; width: 120%; height: 62%; background: #050403; transition: transform .45s cubic-bezier(.5,0,.3,1); }
+#wake .lid.top { top: 0; border-radius: 0 0 50% 50% / 0 0 38% 38%; transform: translateY(0); }
+#wake .lid.bot { bottom: 0; border-radius: 50% 50% 0 0 / 38% 38% 0 0; transform: translateY(0); }
+#wake.half .lid.top { transform: translateY(-62%); } #wake.half .lid.bot { transform: translateY(66%); }
+#wake.closed2 .lid.top { transform: translateY(-10%); transition-duration: .18s; } #wake.closed2 .lid.bot { transform: translateY(10%); transition-duration: .18s; }
+#wake.open .lid.top { transform: translateY(-105%); transition-duration: .8s; } #wake.open .lid.bot { transform: translateY(105%); transition-duration: .8s; }
+#wake .wake-txt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 24px; transition: opacity .3s; }
+#wake .wake-txt .big { font-family: var(--display); font-size: clamp(48px, 14vh, 96px); margin: 0; color: var(--ink); }
+#wake .wake-txt p { color: var(--dim); max-width: 40ch; margin: 6px 0 0; }
+#wake:not(.closed) .wake-txt { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #static.on { animation: none; } .scr-roach .l1, .scr-roach .l2 { animation: none; } }
 .tag { font-family: var(--type); color: var(--dim); font-size: 15px; margin: 0; max-width: 40ch; }
 .diffs { display: flex; flex-wrap: wrap; gap: 6px; }
 .diff { background: transparent; border: 1px solid var(--line); border-radius: 3px; padding: 6px 12px; font-size: 16px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
@@ -166,7 +209,18 @@ body.tutorial #toasts { left: auto; right: calc(16px + env(safe-area-inset-right
 .fade { position: fixed; inset: 0; background: #000; z-index: 40; opacity: 0; pointer-events: none; transition: opacity .6s; }
 .fade.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .chase.on { animation: none; } .toast { animation: none; } }
-@media (max-height: 420px) { .logo { font-size: 62px; } .menu-col { gap: 9px; } .btn.go { font-size: 22px; padding: 10px 22px; } }
+/* short landscape screens (phones on their side): title on the left, buttons on the right, nothing cut off */
+@media (max-height: 520px) and (min-aspect-ratio: 4/3) {
+  #menu { align-items: center; }
+  .menu-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 0 clamp(16px, 4vw, 48px); max-width: 1000px; margin-left: clamp(0px, 3vw, 40px); align-items: center; }
+  .logo { font-size: clamp(56px, 26vh, 120px); }
+  .tag { font-size: 12px; }
+  .ctrl { gap: 8px; } .diff { padding: 5px 9px; font-size: 13px; } .diff-blurb { font-size: 13px; }
+  .btn.go { font-size: 20px; padding: 9px 20px; } .row .btn { font-size: 13px; padding: 8px 12px; } .fine { margin: 0; font-size: 11px; }
+}
+@media (max-height: 360px) and (min-aspect-ratio: 4/3) { .tag { display: none; } .fine { display: none; } }
+/* tall narrow screens: scroll rather than cut, centred */
+@media (max-aspect-ratio: 4/3) { #menu { overflow-y: auto; align-items: flex-start; } .menu-col { margin: auto 0; padding-block: 12px; } .logo { font-size: clamp(56px, 19vw, 110px); } }
   #hurt{position:fixed;inset:0;pointer-events:none;z-index:40;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(160,10,0,.55) 100%)}
   #hurt.on{animation:hurt 1.1s ease-out}
   @keyframes hurt{0%{opacity:1}100%{opacity:0}}
@@ -207,15 +261,23 @@ body.tutorial #toasts { left: auto; right: calc(16px + env(safe-area-inset-right
 <div id="hurt"></div>
 <section id="menu" class="screen">
   <div class="menu-col">
-    <h1 class="logo"><span>RENT</span></h1>
-    <p class="tag">Tim Wright’s finest rental. Two floors, a basement, three trees through the roof, three ways out, and a tenant who doesn’t like guests.</p>
-    <div class="diffs" id="diffs" role="group" aria-label="Difficulty"></div>
-    <p class="diff-blurb" id="diff-blurb"></p>
-    <button class="btn go" id="btn-play">Wake up</button>
-    <div class="row"><button class="btn ghost" id="btn-settings">Settings</button><button class="btn ghost" id="btn-howto">How to play</button><button class="btn ghost" id="btn-tutorial">Tutorial</button></div>
-    <p class="fine">Prototype 0.1 · headphones recommended</p>
+    <div class="brand">
+      <div class="logo-row"><h1 class="logo"><span>R</span><span>E</span><span>N</span><span>T</span></h1><div class="stamp">FINAL<br>NOTICE</div></div>
+      <p class="tag">Tim Wright’s finest rental. Two floors, a basement, three trees through the roof, four ways out, and a tenant who doesn’t like guests.</p>
+    </div>
+    <div class="ctrl">
+      <div class="diffs" id="diffs" role="group" aria-label="Difficulty"></div>
+      <p class="diff-blurb" id="diff-blurb"></p>
+      <button class="btn go" id="btn-play">Wake up</button>
+      <div class="row"><button class="btn ghost" id="btn-settings">Settings</button><button class="btn ghost" id="btn-howto">How to play</button><button class="btn ghost" id="btn-tutorial">Tutorial</button></div>
+      <p class="fine">Prototype 0.1 · headphones recommended</p>
+    </div>
   </div>
 </section>
+<div id="menu-roaches"></div>
+<div id="static"></div>
+<div id="intro" hidden><p id="intro-cap">RENT IS DUE</p><p id="intro-skip">tap to skip</p></div>
+<div id="wake" hidden><div class="lid top"></div><div class="lid bot"></div><div class="wake-txt"><p class="big" id="wake-day">DAY 1</p><p id="wake-text"></p></div></div>
 
 <section id="settings" class="screen dim-bg" hidden>
   <div class="panel">
@@ -348,6 +410,7 @@ body.tutorial #toasts { left: auto; right: calc(16px + env(safe-area-inset-right
 <script src="js/noisy.js"></script>
 <script src="js/weather.js"></script>
 <script src="js/tutorial.js"></script>
+<script src="js/menu.js"></script>
 <script src="js/tapes.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>

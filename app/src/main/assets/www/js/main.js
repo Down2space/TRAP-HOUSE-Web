@@ -74,8 +74,7 @@
       if (TH.Tapes && TH.Tapes.active) { TH.Tapes.frame(dt, t); I.endFrame(); return; }
 
       if (mode === 'menu') {
-        const a = Math.sin(t * 0.12) * 0.35;
-        camera.position.set(0.6 + Math.sin(t * 0.2) * 0.3, 1.6, 7.4); camera.rotation.set(-0.02, a * 0.6 + 0.08, 0);
+        if (TH.Menu) TH.Menu.menuFrame(dt, t, camera);
         E.animate(dt, 0, t); E.model.root.rotation.y = Math.PI * 0.02;
       }
 
@@ -122,6 +121,7 @@
       if (TH._dirty || (TH._lf = (TH._lf || 0) + 1) % 240 === 0) { TH._dirty = false; TH.PBR.convert(scene); TH.Linear.fix(scene); } // new items/locks/shards only
       TH.Perf.update(rawDt);
       TH.Atmos.update(t);
+      if (TH.Menu) TH.Menu.update(dt);
       if (TH.Weather) TH.Weather.update(dt, t);
       if (TH.Ambience) TH.Ambience.update(dt);
       if (TH.Tutorial) TH.Tutorial.update(dt);
@@ -136,6 +136,7 @@
     }
     frame();
     TH.ready = true;
+    if (TH.Menu && TH.state.mode === 'menu' && !/tour|nointro/.test(location.hash)) TH.Menu.startIntro();
 
     // #tour: walks the camera through the rooms (handy for checking the art on any device)
     if (location.hash === '#tour') {

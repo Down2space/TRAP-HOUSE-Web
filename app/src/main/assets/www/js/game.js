@@ -35,6 +35,7 @@
 
   TH.Game = {
     start(diff) {
+      if (TH.Menu) { TH.Menu.endIntro(); (TH.Menu.bugs || []).forEach((b) => b.el.remove()); TH.Menu.bugs = []; }
       TH.state.diff = diff || TH.settings.difficulty || 'normal';
       TH.state.day = 1; TH.state.caught = false; TH.state.hidden = false; TH.state.cinematic = false; TH.state.travel = null; if (TH.Garage) TH.Garage.done = false, TH.Garage.caught = false; TH.Audio.stopEngine(); TH.state.startTime = performance.now(); this._ending = false; TH.state.replay = false; if (TH.Replay) TH.Replay.buf = [];
       TH.state.mode = 'play'; TH.state.catches = 0; TH.state.spotted = 0;
@@ -48,7 +49,8 @@
       TH.Player.spawn(TH.House.playerSpawn);
       TH.Enemy.spawn(TH.Enemy.farSpawn());
       TH.UI.startGame();
-      TH.UI.dayCard(1, TH.DIFF[TH.state.diff].enemy ? 'You wake up in a bed that isn’t yours. Someone is walking around downstairs.' : 'Practice. The house is empty. Take your time.');
+      { const txt = TH.DIFF[TH.state.diff].enemy ? 'You wake up in a bed that isn’t yours. Someone is walking around downstairs.' : 'Practice. The house is empty. Take your time.';
+        if (TH.Menu) TH.Menu.wake(txt); else TH.UI.dayCard(1, txt); }
     },
 
     caught(fromHide) {
