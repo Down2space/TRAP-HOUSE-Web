@@ -408,7 +408,7 @@ atlas = Image.new('RGB', (2 * TW, TW))
 HEADTEX = np.asarray(himg.resize((TW, TW), Image.LANCZOS)).astype(float) / 255
 # skin tone sampled from his neck in the scan
 nk = (Hl[:, 1] > -0.16) & (Hl[:, 1] < -0.04) & (np.abs(Hl[:, 0] - XC) > 0.10) & (np.abs(Hl[:, 0] - XC) < 0.18) & (Hl[:, 2] > 0.2)   # his cheeks
-_cheek = np.median(Cv[np.array(hv)[nk]], 0); skin_rgb = _cheek * 0.9; ring[:] = skin_rgb * 0.95; print('skin', (skin_rgb * 255).astype(int))   # the skin at the edge of his neck in the scan: neck, arms and hands all match it
+HAIR = np.array([33, 32, 30]) / 255; _cheek = np.median(Cv[np.array(hv)[nk]], 0); skin_rgb = _cheek * 0.9; ring[:] = skin_rgb * 0.95; print('skin', (skin_rgb * 255).astype(int))   # the skin at the edge of his neck in the scan: neck, arms and hands all match it
 RING_AVG = skin_rgb * 0.95   # the neck below the seam (a touch of shade under the jaw)
 # body UVs (MakeHuman's own layout), per corner -> raster each triangle, colour each texel from its 3D spot
 body_tri_corners = []
@@ -511,7 +511,13 @@ print('swatches: mouth at', free, 'seam at', free2)
 for rr in range(16):
     t_ = sm(0, 15, rr)
     for cc in range(NB + 2):
-        bimg_a[GY + rr, GX + cc] = (np.clip(ring[cc % NB] * (1 - t_) + RING_AVG * t_, 0, 1) * 255).astype(np.uint8)
+        _cs = ring[cc % NB] * (1 - t_) + RING_AVG * t_
+        _th_ = (cc % NB) / NB * 2 * np.pi; _ad = min(_th_, 2 * np.pi - _th_)          # angle from the back of the neck
+        _row = (rr - 1.5) / 13.0
+        _edge = 0.74 + 0.05 * np.sin(cc * 2.3) + 0.03 * np.sin(cc * 5.7)              # a ragged, natural hairline
+        _hw = (1 - sm(0.75, 1.35, _ad)) * (1 - sm(_edge - 0.1, _edge, _row))
+        _cs = _cs * (1 - _hw) + HAIR * _hw
+        bimg_a[GY + rr, GX + cc] = (np.clip(_cs, 0, 1) * 255).astype(np.uint8)
         if os.environ.get('DBG') and rr >= 8: bimg_a[GY + rr, GX + cc] = (0, 255, 0)
         if os.environ.get('DBG') and rr < 8: bimg_a[GY + rr, GX + cc] = (255, 0, 255)
 def seam_uv(theta, row):   # theta unwrapped (0 .. 2pi + a bit), row 0 head .. 1 body
@@ -540,7 +546,9 @@ for t_, tl_ in zip(_ht[_lowm], _htl[_lowm]):
     zw = l1[ins] * Hp[hmap[t_[0]], 2] + l2[ins] * Hp[hmap[t_[1]], 2] + l3[ins] * Hp[hmap[t_[2]], 2]
     thv = np.mod(np.arctan2(-(xw - NCX), -(zw - NCZ)) - th0, 2 * np.pi) / (2 * np.pi) * NB
     py_ = (TW - 1 - (Y[ins] - 0.5)).astype(int); px_ = (X[ins] - 0.5).astype(int); hcov[py_, px_] = True
-    i0_ = np.floor(thv).astype(int) % NB; f_ = (thv - np.floor(thv))[:, None]; tgt[py_, px_] = ring[i0_] * (1 - f_) + ring[(i0_ + 1) % NB] * f_
+    i0_ = np.floor(thv).astype(int) % NB; f_ = (thv - np.floor(thv))[:, None]; _tc = ring[i0_] * (1 - f_) + ring[(i0_ + 1) % NB] * f_
+    _ad2 = np.minimum(thv, NB - thv) / NB * 2 * np.pi; _hw2 = (1 - sm(0.75, 1.35, _ad2))[:, None]
+    tgt[py_, px_] = _tc * (1 - _hw2) + HAIR * _hw2
     wsum[py_, px_] = np.maximum(wsum[py_, px_], w_)
 # the colour to ease toward: the seam's top row at that texel's angle is close enough to the ring average
 # bleed the scan's texture islands outward so edge texels never pick up background
@@ -720,6 +728,18 @@ for s0 in list(_bd):
     for k_ in range(1, len(lp) - 1): _fill.append((_rep[lp[0]], _rep[lp[k_ + 1]], _rep[lp[k_]]))
 if _fill: tris = np.vstack([tris, np.array(_fill, np.uint32)])
 print('closed tiny holes with', len(_fill), 'triangles')
+# the back of the neck: smooth away the chiselled facets (front left as it is)
+_k = np.round(verts / 1e-5).astype(np.int64); _, _inv = np.unique(_k, axis=0, return_inverse=True); _inv = _inv.ravel()
+_U = np.zeros((_inv.max() + 1, 3)); _U[_inv] = verts
+_nbu = [set() for _ in range(len(_U))]
+for a_, b_, c_ in _inv[tris]: _nbu[a_] |= {b_, c_}; _nbu[b_] |= {a_, c_}; _nbu[c_] |= {a_, b_}
+_dzu = _U[:, 2] - bodyneck[2]; _rnu = np.hypot(_U[:, 0] - bodyneck[0], _dzu)
+_wu = sm(1.50, 1.55, _U[:, 1]) * (1 - sm(1.72, 1.77, _U[:, 1])) * (1 - sm(0.12, 0.16, _rnu)) * sm(0.03, -0.02, _dzu)
+_idu = np.where(_wu > 0.01)[0]; _wcol = _wu[_idu][:, None]; _nbl_u = [np.array(sorted(_nbu[i])) for i in _idu]
+for _ in range(12):
+    for f_ in (0.5, -0.52):
+        _avg = np.array([_U[n_].mean(0) for n_ in _nbl_u]); _U[_idu] += (_avg - _U[_idu]) * f_ * _wcol
+verts = _U[_inv].astype(np.float32)
 # glTF uv: v down from the top of the image
 uv_gl = np.stack([uvs[:, 0], 1 - uvs[:, 1]], 1).astype(np.float32)
 # smooth normals over shared positions
