@@ -45,13 +45,26 @@
 
     /* ---------- hiding ---------- */
     hide(spot) {
+      if (this.clip) return;
       this.hideSpot = spot; TH.state.hidden = true; this.lookYaw = 0; this.crouch = false;
+      if (spot.type === 'bed' && TH.Clips && TH.Clips.ok()) { // down onto the floor and back under the bed (1 s): he can still grab you until you're in
+        TH.state.hidden = false; const C = TH.Clips, M = TH.Replay.man || (TH.Replay.man = TH.Replay.build());
+        if (!spot._eyeSet) { C.poseMan(M, 'crawlIn', C.len('crawlIn'), spot); const v = C.eye(M, { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() }); spot.cam = { x: v.position.x, y: v.position.y, z: v.position.z }; spot._eyeSet = true; }
+        C.startPlayer('crawlIn', spot, () => { if (this.hideSpot === spot) { TH.state.hidden = true; const ov = document.getElementById('hidden-ov'); if (ov) ov.hidden = false; } this.pitch = 0; this.lookYaw = 0; });
+        TH.Audio.play('cloth', null); setTimeout(() => TH.Audio.play('crawl'), 500);
+        TH.Bus.emit('hide', spot); return;
+      }
       const metal = /metal|locker|cabinet/i.test(spot.name || ''); TH.Audio.play(metal ? 'steelOpen' : 'cloth', null); if (metal) setTimeout(() => TH.Audio.play('steelClose', null), 450);
       TH.Bus.emit('hide', spot);
     },
     unhide() {
-      const s = this.hideSpot; if (!s) return;
+      const s = this.hideSpot; if (!s || this.clip) return;
       this.hideSpot = null; TH.state.hidden = false;
+      if (s.type === 'bed' && TH.Clips && TH.Clips.ok()) { // shuffle out on your side and get up (1 s)
+        TH.Clips.startPlayer('crawlOut', s, () => { this.pos.set(s.enter.x, 0, s.enter.z); this.yaw = s.yaw; this.pitch = 0; });
+        TH.Noise.emit(s.x, s.z, s.level, 2.5, 'rustling'); TH.Audio.play('crawl'); setTimeout(() => TH.Audio.play('cloth', null), 450);
+        TH.Bus.emit('hide', null); return;
+      }
       this.pos.set(s.enter.x, 0, s.enter.z); this.yaw = s.yaw; this.pitch = 0;
       TH.Noise.emit(s.x, s.z, s.level, 2.5, 'rustling'); TH.Audio.play(/metal|locker|cabinet/i.test(s.name || '') ? 'steelOpen' : 'cloth', null);
       TH.Bus.emit('hide', null);
@@ -59,6 +72,7 @@
 
     update(dt, t) {
       if (TH.state.cinematic) return; // the car owns the camera
+      if (this.clip) { TH.Clips.updatePlayer(dt); this.vm.visible = false; this.moveMag = 0; this.speed = 0; this.vx = this.vz = 0; return; } // crawling under / out from a bed, or being dragged out
       if (TH.state.travel) {
         const tr = TH.state.travel; tr.t = Math.min(1, tr.t + dt / tr.dur);
         const n = tr.pts.length - 1, f = tr.t * n, i = Math.min(n - 1, Math.floor(f)), u = f - i, e = u * u * (3 - 2 * u), a = tr.pts[i], b = tr.pts[i + 1];

@@ -543,7 +543,7 @@
 
     update(dt, t) {
       if (!this.ready) return;
-      const P = TH.Player, st = TH.state, show = st.mode === 'play' && !st.hidden && !st.caught && !st.cinematic && !(st.travel && st.travel.end.hideHands) && P.active;
+      const P = TH.Player, st = TH.state, show = st.mode === 'play' && !st.hidden && !st.caught && !st.cinematic && !st.clipAnim && !(st.travel && st.travel.end.hideHands) && P.active;
       this.right.root.visible = this.left.root.visible = show;
       if (!show) return;
       const I = TH.Input;

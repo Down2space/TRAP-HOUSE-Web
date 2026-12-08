@@ -206,7 +206,7 @@
     if (hide) {
       // camera lies under the bed, looking out of the long side
       const side = { x: Math.cos(ry || 0), z: -Math.sin(ry || 0) }; // local +x in world space
-      Hs.hideSpots.push({ type: 'bed', name: name || 'bed', level, x, z,
+      Hs.hideSpots.push({ type: 'bed', name: name || 'bed', level, x, z, bx: x, bz: z, bry: ry || 0, bw: w, bl: l,
         enter: { x: x + side.x * (w / 2 + 0.8), z: z + side.z * (w / 2 + 0.8) },
         cam: { x: x + side.x * (w / 2 - 0.35), z: z + side.z * (w / 2 - 0.35), y: yOf(level) + 0.22 },
         yaw: Math.atan2(-side.x, -side.z), r: Math.max(w, l) / 2 + 1.2 });

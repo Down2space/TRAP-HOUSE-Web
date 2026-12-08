@@ -118,6 +118,7 @@
       TH.Lights.update(dt, t);
       TH.Details.update(t);
       if (TH.Noisy) TH.Noisy.update(dt);
+      if (TH.Clips) TH.Clips.update(dt);
       if (TH._dirty || (TH._lf = (TH._lf || 0) + 1) % 240 === 0) { TH._dirty = false; TH.PBR.convert(scene); TH.Linear.fix(scene); } // new items/locks/shards only
       TH.Perf.update(rawDt);
       TH.Atmos.update(t);

@@ -125,6 +125,7 @@
     // build the pose from the block body's joint angles (called right before every render)
     sync() {
       const E = TH.Enemy, m = E && E.model, S = m && m.scan; if (!S || !m.root.visible) return;
+      if (E.clip && TH.Clips) { TH.Clips.poseTim(E, E.clip.name, E.clip.t, E.clip.spot, E.clip.replay ? 1 : Math.min(1, E.clip.t / 0.25)); return; } // a Blender animation (dragging you out from under a bed)
       const { bones, B, maps, Qm, par } = S, qa = this._qa || (this._qa = new THREE.Quaternion());
       const t = (performance.now() - S.t0) / 1000, dt = Math.min(0.1, Math.max(0.001, t - (S.lt === undefined ? t - 0.016 : S.lt))); S.lt = t;
       const rx = (a) => qa.setFromAxisAngle(X, a), ry = (a) => qa.setFromAxisAngle(Y, a), rz = (a) => qa.setFromAxisAngle(Z, a);

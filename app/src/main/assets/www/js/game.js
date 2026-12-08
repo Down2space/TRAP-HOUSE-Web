@@ -57,6 +57,7 @@
       if (TH.state.caught) return;
       TH.state.caught = true; TH.state.catches = (TH.state.catches || 0) + 1; TH.Input.unlock(); TH.haptic([400]);
       const P = TH.Player;
+      if (P.clip) { P.clip = null; } TH.state.clipAnim = false; if (TH.Enemy.clip) TH.Enemy.clip = null;
       if (P.hideSpot) { P.hideSpot = null; TH.state.hidden = false; }
       TH.Inventory.drop(true); // whatever was in your hand stays where you got caught
       TH.Audio.setChase(false); TH.Audio.play('sting');

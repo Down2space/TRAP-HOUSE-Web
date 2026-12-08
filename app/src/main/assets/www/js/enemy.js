@@ -387,6 +387,7 @@
       const P = TH.Player, m = this.model;
       this.alertCool -= dt; if (this.blindT > 0) this.blindT -= dt;
       if (TH.state.caught || TH.state.mode !== 'play' || TH.state.cinematic) { this.animate(dt, 0); return; }
+      if (this.clip) { this.speed = 0; this.sees = true; this.animate(dt, 0, t); return; } // dragging you out from under a bed
       // knocked down (slingshot, taser, a door in the face): on his knees, can't see you, can't grab you
       if (this.stunT > 0) {
         this.stunT -= dt; this.sees = false; this.seeT = 0; this.speed = 0; this.animate(dt, 0, t);
@@ -610,6 +611,9 @@
     },
 
     capture(fromHide) {
+      if (this.clip) return;
+      const hs = TH.Player.hideSpot;
+      if (fromHide && hs && hs.type === 'bed' && TH.Clips && TH.Clips.ok() && !TH.Player.clip) { TH.Clips.startPull(hs); return; } // drops down by your feet and drags you out
       this.setState('capture'); this.doorWork = null; TH.Audio.play('grunt', this.mouth(), 20);
       this.face = Math.atan2(TH.Player.pos.x - this.pos.x, TH.Player.pos.z - this.pos.z);
       this.animate(0, 0, 0);

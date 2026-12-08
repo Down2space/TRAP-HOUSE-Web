@@ -371,7 +371,7 @@
       const st = TH.state; if (st.mode !== 'play' || st.caught || st.cinematic || this.cur) return;
       this.gt = (this.gt || 0) + dt; this.acc += dt; if (this.acc < 1 / 15) return; this.acc = 0;
       const P = TH.Player, E = TH.Enemy, now = this.gt; // game time, so slow frames replay at the right speed
-      const A = TH.Act.now(); this.buf.push({ t: now, px: P.pos.x, pz: P.pos.z, py: P.y, yaw: P.yaw, crouch: !!P.crouch, hid: !!st.hidden, pt: P.pitch, hd: TH.Inventory.heldId(), ak: A.k, aT: A.t, ex: E.pos.x, ez: E.pos.z, ey: E.y, face: E.face, sp: E.speed || 0, st: E.state, on: !!E.active });
+      const A = TH.Act.now(); this.buf.push({ ...(TH.Clips ? TH.Clips.rec() : {}), t: now, px: P.pos.x, pz: P.pos.z, py: P.y, yaw: P.yaw, crouch: !!P.crouch, hid: !!st.hidden, pt: P.pitch, hd: TH.Inventory.heldId(), ak: A.k, aT: A.t, ex: E.pos.x, ez: E.pos.z, ey: E.y, face: E.face, sp: E.speed || 0, st: E.state, on: !!E.active });
       while (this.buf.length && now - this.buf[0].t > 5.5) this.buf.shift();
     },
     // a stand-in for you: hoodie, jeans, sneakers
@@ -949,15 +949,19 @@
       // you
       const M = this.man, tr = this.track(fr, i, u, (p, q) => Math.hypot(q.px - p.px, q.pz - p.pz) < 2.5), px = tr.px, pz = tr.pz;
       const S = this.settle(M, U.angleLerp(a.yaw, b.yaw, u), L(a.pt || 0, b.pt || 0), tr.sp, c.t < 1e-6 ? 0 : dt * c.speed), sp = S.sp;
+      const end = c.t >= c.dur - 0.25, aT = a.ak ? a.aT + (tt - a.t) : 0;
+      const inClip = TH.Clips && TH.Clips.playMan(M, a, b, u); // crawling under a bed / dragged out: the Blender animation
+      if (!inClip) {
       M.g.position.set(px, L(a.py, b.py), pz); M.g.rotation.y = S.yaw;
       M.g.visible = !a.hid;
       this.stepPhase(M, sp * dt * c.speed, sp, a.crouch);
-      const end = c.t >= c.dur - 0.25, aT = a.ak ? a.aT + (tt - a.t) : 0;
       this.posePlayer(M, { ph: M.phase, sp, cr: L(+!!a.crouch, +!!b.crouch), flinch: end, pitch: S.pitch, look: S.look, held: a.hd, ak: a.ak, aT, t }); // at the very end: hands up, flinching away
+      }
       // him
       const E = TH.Enemy; E.pos.set(L(a.ex, b.ex), 0, L(a.ez, b.ez)); E.y = L(a.ey, b.ey); E.face = U.angleLerp(a.face, b.face, u); E.state = a.st === 'capture' ? 'chase' : a.st; E.stunT = 0;
       E.animate(dt * c.speed, L(a.sp, b.sp), t);
-      if (end) { const m = E.model; m.armL.rotation.x = -1.6; m.armR.rotation.x = -1.5; m.torso.rotation.x = 0.45; } // the grab
+      const tClip = TH.Clips && TH.Clips.playTim(a, b, u);
+      if (end && !tClip) { const m = E.model; m.armL.rotation.x = -1.6; m.armR.rotation.x = -1.5; m.torso.rotation.x = 0.45; } // the grab
       // the camera: frames the two of you when he's close and in the same space, otherwise follows you. It never sits behind a wall:
       // it keeps to a spot it can see you (and him) from, sliding round the room when the view gets blocked.
       const C = TH.Col, lvP = TH.Col.levelOf(M.g.position.y + 0.1), cam = TH.camera;
@@ -995,7 +999,7 @@
     finish() {
       const c = this.cur; if (!c) return; this.cur = null;
       c.el.remove(); removeEventListener('keydown', this._key);
-      this.man.g.visible = false; TH.state.replay = false; document.getElementById('hud').hidden = !!this._hud; TH.Enemy.state = c.eState;
+      this.man.g.visible = false; TH.state.replay = false; TH.Enemy.clip = null; document.getElementById('hud').hidden = !!this._hud; TH.Enemy.state = c.eState;
       c.done();
     },
   };

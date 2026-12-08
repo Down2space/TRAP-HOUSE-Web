@@ -237,7 +237,7 @@
       if (!this._lastProps || pr.some((v, i) => v !== this._lastProps[i])) { props = pr; this._lastProps = pr; }
       const X = TH.Extras; if (X && X.fires) X.fires.forEach((f) => { if (f.tapeT == null) f.tapeT = this.t; });
       if (!this.itemLog) this.itemLog = new Map(); (TH.Items.world || []).forEach((w) => { let e = this.itemLog.get(w.mesh); if (!e) this.itemLog.set(w.mesh, (e = { from: this.t })); e.to = this.t; }); // when each item was lying around
-      this.frames.push({ props, t: this.t, day: st.day, px: P.pos.x, pz: P.pos.z, py: P.y, yaw: P.yaw, cr: !!P.crouch, pt: Math.round(P.pitch * 100) / 100, hd: TH.Inventory.heldId(), ak: (this._A = TH.Act.now()).k, aT: this._A.t, hid: !!st.hidden || (st.caught && this.hidCatch), ex: E.pos.x, ez: E.pos.z, ey: E.y, face: E.face, sp: E.speed || 0, st: E.state, on: !!E.active, cg: !!st.caught, tv: !!st.travel, doors });
+      this.frames.push({ ...(TH.Clips ? TH.Clips.rec() : {}), props, t: this.t, day: st.day, px: P.pos.x, pz: P.pos.z, py: P.y, yaw: P.yaw, cr: !!P.crouch, pt: Math.round(P.pitch * 100) / 100, hd: TH.Inventory.heldId(), ak: (this._A = TH.Act.now()).k, aT: this._A.t, hid: !!st.hidden || (st.caught && this.hidCatch), ex: E.pos.x, ez: E.pos.z, ey: E.y, face: E.face, sp: E.speed || 0, st: E.state, on: !!E.active, cg: !!st.caught, tv: !!st.travel, doors });
     },
     // things the endings move: the back gate, the car and its garage door, the hood
     propObjs() { const g = TH.Grounds && TH.Grounds.gate, G = TH.Garage, B = TH.Grounds && TH.Grounds.breaker; return [g && g.pivot.rotation, 'y', G && G.car && G.car.position, 'x', G && G.car && G.car.position, 'z', G && G.car && G.car.rotation, 'y', G && G.door && G.door.position, 'y', G && G.door && G.door.rotation, 'x', G && G.blob && G.blob.position, 'x', G && G.blob && G.blob.position, 'z', G && G.hood && G.hood.rotation, 'x', g && g.bolt.position, 'y', g && g.ledM.color, 'r', g && g.ledM.color, 'g', g && g.chain.position, 'x', g && g.chain.position, 'y', g && g.chain.position, 'z', g && g.chain.rotation, 'x', g && g.chain.rotation, 'z', B && B.handle.rotation, 'x']; }, // + the back gate's bolt, lock light and chain, and the breaker
@@ -270,7 +270,7 @@
     },
     close() {
       this.active = false; const el = $('tapes'); if (el) el.remove();
-      TH.Replay.man.g.visible = false; TH.Replay.posePlayer(TH.Replay.man, {}); (this._manCol || []).forEach(([m, c]) => m.color.setHex(c)); TH.Enemy.state = this._prevE; const fl = TH.Lights.fill, f0 = this._fill; TH.camera.add(fl); fl.position.copy(f0.p); fl.intensity = f0.i; fl.distance = f0.d; fl.color.setHex(f0.c); TH.camera.visible = true;
+      TH.Replay.man.g.visible = false; TH.Enemy.clip = null; TH.Replay.posePlayer(TH.Replay.man, {}); (this._manCol || []).forEach(([m, c]) => m.color.setHex(c)); TH.Enemy.state = this._prevE; const fl = TH.Lights.fill, f0 = this._fill; TH.camera.add(fl); fl.position.copy(f0.p); fl.intensity = f0.i; fl.distance = f0.d; fl.color.setHex(f0.c); TH.camera.visible = true;
       TH.Doors.list.forEach((d) => (d.pivot.rotation.y = d.angle));
       if (this.itemLog) this.itemLog.forEach((e, m) => (m.visible = e.vis0)); (this._itemAdded || []).forEach((m) => TH.scene.remove(m)); this._itemAdded = [];
       this.setProps(this._propsNow); const X = TH.Extras; if (X && X.fires) X.fires.forEach((f) => (f.g.visible = true));
@@ -337,10 +337,11 @@
       const S = R.settle(M, U.angleLerp(a.yaw, b.yaw, u), L(a.pt || 0, b.pt || 0), tr.sp, dT), sp = S.sp;
       M.g.visible = !a.hid && !a.tv; M.g.position.set(tr.px, L(a.py, b.py), tr.pz); M.g.rotation.y = S.yaw; /* in a vent you're off camera */
       R.stepPhase(M, sp * Math.min(Math.abs(dT), 0.5), sp, a.cr);
-      R.posePlayer(M, { ph: M.phase, sp, cr: L(+!!a.cr, +!!b.cr), cg: a.cg, pitch: S.pitch, look: S.look, held: a.hd, ak: a.ak, aT: a.ak ? a.aT + (T - a.t) : 0, t: T });
+      if (!(TH.Clips && TH.Clips.playMan(M, a, b, u))) R.posePlayer(M, { ph: M.phase, sp, cr: L(+!!a.cr, +!!b.cr), cg: a.cg, pitch: S.pitch, look: S.look, held: a.hd, ak: a.ak, aT: a.ak ? a.aT + (T - a.t) : 0, t: T }); // under a bed: the Blender animation
       E.model.root.visible = a.on; E.pos.set(L(a.ex, b.ex), 0, L(a.ez, b.ez)); E.y = L(a.ey, b.ey); E.face = U.angleLerp(a.face, b.face, u); E.state = a.st === 'capture' ? 'chase' : a.st; E.stunT = 0;
       E.animate(Math.min(0.1, dt * Math.min(this.speed, 4)), L(a.sp, b.sp), t);
-      if (a.cg) { const m = E.model; m.armL.rotation.x = -1.6; m.armR.rotation.x = -1.5; }
+      const tClip = TH.Clips && TH.Clips.playTim(a, b, u);
+      if (a.cg && !tClip) { const m = E.model; m.armL.rotation.x = -1.6; m.armR.rotation.x = -1.5; }
       const dr = a.dRef; TH.Doors.list.forEach((d, i) => (d.pivot.rotation.y = dr[i] || 0));
       this.setProps(a.pRef);
       if (this.itemLog) this.itemLog.forEach((e, m) => (m.visible = e.vis0 && T >= e.from - 0.25 && T <= e.end));
