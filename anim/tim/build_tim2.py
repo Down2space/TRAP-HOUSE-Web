@@ -275,6 +275,34 @@ BP[_nm, 0] = bodyneck[0] + _dx[_nm] * _f[_nm]; BP[_nm, 2] = bodyneck[2] + _dz[_n
 # and the back of the neck comes out to meet the base of his skull, instead of leaving a deep scoop under it
 _kb = sm(_ny0 + 0.02, neck_lo + 0.05, BP[:, 1]) * sm(0.0, -0.05, _dz) * (1 - sm(0.08, 0.14, _rn))
 BP[_nm, 2] -= 0.04 * _kb[_nm]
+# ---- clean side profile of the neck: no double chin under the jaw, no lump at the back
+def _profile(Pts, side, ys):
+    m = np.abs(Pts[:, 0] - bodyneck[0]) < 0.025; out = []
+    for y_ in ys:
+        s_ = m & (np.abs(Pts[:, 1] - y_) < 0.008)
+        out.append((Pts[s_, 2].max() if side > 0 else Pts[s_, 2].min()) if s_.sum() else np.nan)
+    return np.array(out)
+_ys = np.arange(1.50, 1.80, 0.01); _all = np.vstack([Hp, BP[(REGV == 0) | (BP[:, 1] > 1.5)]])
+_fr = _profile(_all, 1, _ys); _bk = _profile(_all, -1, _ys)
+_ok = ~np.isnan(_fr); _fr = np.interp(_ys, _ys[_ok], _fr[_ok]); _ok = ~np.isnan(_bk); _bk = np.interp(_ys, _ys[_ok], _bk[_ok])
+_cz = bodyneck[2]
+# targets: chin bottom -> a short receding under-chin plane -> a straight throat to the collar; a smooth, slightly hollow back of the neck
+_ych = 1.69
+_fz_t = np.interp(_ys, [1.50, 1.57, 1.655, _ych, 1.80], [9, 0.086, 0.095, np.interp(_ych, _ys, _fr), 9])
+_bz_t = np.interp(_ys, [1.50, 1.56, 1.63, 1.70, 1.74, 1.80], [-9, np.interp(1.56, _ys, _bk), -0.064, -0.068, np.interp(1.74, _ys, _bk), -9])
+def _reshape(Pts, mask):
+    y_ = Pts[:, 1]; dz = Pts[:, 2] - _cz
+    fcur = np.interp(y_, _ys, _fr) - _cz; ftar = np.interp(y_, _ys, _fz_t) - _cz
+    bcur = np.interp(y_, _ys, _bk) - _cz; btar = np.interp(y_, _ys, _bz_t) - _cz
+    kf = np.where((dz > 0) & (fcur > 0.01), np.clip(ftar / np.maximum(fcur, 1e-3), 0.55, 1.0), 1.0)
+    kb = np.where((dz < 0) & (bcur < -0.01), np.clip(btar / np.minimum(bcur, -1e-3), 0.8, 1.25), 1.0)
+    wy = sm(1.52, 1.56, y_) * (1 - sm(1.72, 1.75, y_))
+    k = 1 + (np.where(dz > 0, kf, kb) - 1) * wy * mask
+    Pts[:, 2] = _cz + dz * k
+_hm = sm(head_cut(Hl[:, 2]) + 0.10, head_cut(Hl[:, 2]) + 0.04, Hl[:, 1]) * (1 - sm(0.36, 0.42, Hl[:, 2]))   # the head's lower edge all round (nape too), never the chin's front face        # head: only below the jaw line, never the chin's front face
+_reshape(Hp, _hm)
+_bm = (((REGV == 0) | (BP[:, 1] > neck_lo - 0.1)) & (armw < 0.2) & (np.hypot(BP[:, 0] - bodyneck[0], BP[:, 2] - bodyneck[2]) < 0.13)).astype(float)
+_reshape(BP, _bm)
 # ---- the seam: find the open edge round the bottom of his neck (head) and round the top of the body's neck
 def loops_of(tri_):
     from collections import Counter, defaultdict
