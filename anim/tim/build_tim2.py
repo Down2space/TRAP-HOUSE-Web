@@ -33,6 +33,24 @@ neck_lo, neck_hi = J('neck01')[1], J('head')[1]
 CUT = neck_lo + (neck_hi - neck_lo) * 0.66
 def cut_y(z): return np.interp(z, [-0.06, 0.0, 0.09], [neck_hi - 0.01, neck_lo + 0.045, neck_lo + 0.008])   # under the chin at the front, up the nape at the back
 bodyF = [kk for kk, g in enumerate(G) if g == 'body' and np.all(V[F[kk]][:, 1] < cut_y(V[F[kk]][:, 2]) + 0.004)]
+# a clean cut edge: wherever the edge would pass through the same vertex twice (a pinch), put the faces round it back
+_allbody = [kk for kk, g in enumerate(G) if g == 'body']
+_byv = {}
+for kk in _allbody:
+    for v_ in F[kk]: _byv.setdefault(v_, []).append(kk)
+for _it in range(10):
+    _set = set(bodyF); _out = {}
+    for kk in bodyF:
+        q = F[kk]
+        for i_ in range(len(q)): _out.setdefault((q[i_], q[(i_ + 1) % len(q)]), 0)
+    _bd = [(u_, v_) for (u_, v_) in _out if (v_, u_) not in _out]
+    from collections import Counter as _Cc
+    _cnt = _Cc(u_ for u_, _ in _bd); _pin = [v_ for v_, c_ in _cnt.items() if c_ > 1]
+    if not _pin: break
+    for v_ in _pin:
+        for kk in _byv[v_]:
+            if kk not in _set and V[F[kk]][:, 1].min() < cut_y(V[F[kk]][:, 2]).max() + 0.03: bodyF.append(kk); _set.add(kk)
+print('cut pinches fixed after', _it, 'passes')
 
 # ------------------------------------------------------------------ head (aligned + placed)
 hd = np.load('/home/claude/timhead/head_dec.npz'); HP = hd['P']; Htri = hd['tri']; Htl = hd['tl']; HUV = hd['UV']
@@ -66,9 +84,29 @@ _vuv = np.zeros((len(HP), 2)); _vuv[Htri.ravel()] = HUV[Htl.ravel()]
 _img = np.asarray(Image.open('/home/claude/timhead/head_color_2k.png').convert('RGB')).astype(float) / 255
 _C = _img[((1 - np.clip(_vuv[:, 1], 0, 1)) * 2047).astype(int), (np.clip(_vuv[:, 0], 0, 1) * 2047).astype(int)]
 pale = (_C.min(1) > 0.45) & (_C.max(1) - _C.min(1) < 0.12)
-keepT &= ~np.any((pale & (Hloc[:, 1] < -0.28))[Htri], axis=1)
+keepT &= ~np.any((pale & (Hloc[:, 1] < -0.37) & (Hloc[:, 2] < 0.2))[Htri], axis=1)
 def head_cut(z): return -0.352 - 0.19 * np.clip(z, -0.35, 0.32)      # under the chin at the front, up the nape at the back
 keepT &= np.all((Hloc[:, 1] > head_cut(Hloc[:, 2]))[Htri], axis=1)
+# fill any small holes the scan / decimation left (not the mouth slit, not the open neck)
+from collections import Counter as _C
+_E = _C()
+for a_, b_, c_ in Htri[keepT]:
+    for u_, v_ in ((a_, b_), (b_, c_), (c_, a_)): _E[(u_, v_)] += 1
+_bd = {u_: v_ for (u_, v_) in _E if (v_, u_) not in _E}
+_seen = set(); _newT = []; _newL = []
+_vuv0 = {}
+for t_, l_ in zip(Htri[keepT], Htl[keepT]):
+    for c_ in range(3): _vuv0.setdefault(t_[c_], l_[c_])
+for s0 in list(_bd):
+    if s0 in _seen: continue
+    lp = [s0]; _seen.add(s0); cur = _bd.get(s0)
+    while cur is not None and cur != s0 and len(lp) < 40: lp.append(cur); _seen.add(cur); cur = _bd.get(cur)
+    if cur != s0 or len(lp) > 14: continue
+    if np.abs(Hloc[lp, 0] - XC).max() < 0.1 and np.abs(Hloc[lp, 1] - MOUTH).max() < 0.03: continue   # the mouth
+    for k_ in range(1, len(lp) - 1): _newT.append((lp[0], lp[k_ + 1], lp[k_])); _newL.append((_vuv0[lp[0]], _vuv0[lp[k_ + 1]], _vuv0[lp[k_]]))
+if _newT:
+    Htri = np.vstack([Htri, np.array(_newT)]); Htl = np.vstack([Htl, np.array(_newL)]); keepT = np.concatenate([keepT, np.ones(len(_newT), bool)])
+print('filled small holes with', len(_newT), 'triangles')
 print('head scale', round(s_h, 4), 'slit faces', int(slit.sum()))
 
 # ------------------------------------------------------------------ eyes (dark iris spots in the scan texture)
@@ -155,8 +193,11 @@ def classify(p, fl):
     """0 skin, 1 undershirt (crew neck, short sleeves), 2 slacks, 3 boots; from a point on the bare body and its weights"""
     y = p[:, 1]; aw, fw, sv = fl[:, 0], fl[:, 1], fl[:, 2]
     zf = p[:, 2] - P['neck1'][2]
-    neckline = P['neck1'][1] - 0.075 + 0.04 * sm(-0.02, -0.06, zf)          # dips at the front, higher at the back
-    shirt = ((y > waist_y - 0.06) & (aw < 0.5) & (y < neckline)) | (sv > 0.62)
+    # a round crew neck hugging the base of his neck (a little lower at the front): only the neck itself is bare
+    rn = np.hypot(p[:, 0] - bodyneck[0], (p[:, 2] - bodyneck[2]) * 1.15)
+    bare = (y > P['neck1'][1] - 0.052 + 0.02 * sm(-0.02, -0.06, zf)) & (rn < 0.072 + 0.006 * sm(0.0, 0.06, zf))
+    bare |= (y > P['neck1'][1] + 0.01) | ((y > P['neck1'][1] - 0.025) & (rn < 0.088))
+    shirt = ((y > waist_y - 0.06) & (aw < 0.5) & ~bare) | (sv > 0.62)
     boots = (((fw > 0.45) & (y < ank_y + 0.02)) | (y < ank_y + 0.025)) & (aw < 0.3)
     pants = (y <= waist_y - 0.06 + 0.0001) & (aw < 0.3) & ~boots
     shirt &= ~boots
@@ -268,7 +309,7 @@ for _ in range(3):
 _band[_bl] = False
 smooth(_band, 10, 0.5, -0.52)
 NCX, NCZ = BP[BLOOP][:, 0].mean(), BP[BLOOP][:, 2].mean()
-def ang(p): return np.arctan2(p[:, 0] - NCX, p[:, 2] - NCZ)
+def ang(p): return np.arctan2(-(p[:, 0] - NCX), -(p[:, 2] - NCZ))   # 0 at the back of the neck, so the wrap-round is out of sight
 def ordered(loop, pos):
     loop = list(loop); th = np.unwrap(ang(pos[loop]))
     if th[-1] < th[0]: loop = loop[::-1]; th = np.unwrap(ang(pos[loop]))
@@ -326,8 +367,8 @@ atlas = Image.new('RGB', (2 * TW, TW))
 HEADTEX = np.asarray(himg.resize((TW, TW), Image.LANCZOS)).astype(float) / 255
 # skin tone sampled from his neck in the scan
 nk = (Hl[:, 1] > -0.16) & (Hl[:, 1] < -0.04) & (np.abs(Hl[:, 0] - XC) > 0.10) & (np.abs(Hl[:, 0] - XC) < 0.18) & (Hl[:, 2] > 0.2)   # his cheeks
-skin_rgb = np.median(Cv[np.array(hv)[nk]], 0) * 0.92; print('skin', (skin_rgb * 255).astype(int))
-RING_AVG = skin_rgb * 0.93   # the neck below the seam
+skin_rgb = np.median(_hc, 0) * 1.04; print('skin', (skin_rgb * 255).astype(int))   # the skin at the edge of his neck in the scan: neck, arms and hands all match it
+RING_AVG = skin_rgb * 0.98   # the neck below the seam
 # body UVs (MakeHuman's own layout), per corner -> raster each triangle, colour each texel from its 3D spot
 body_tri_corners = []
 for kk in bodyF:
@@ -413,7 +454,7 @@ for yy in range(0, TW - 24, 8):
     for xx in range(0, TW - 48, 8):
         if not cov[yy:yy + 24, xx:xx + 48].any(): free = (yy, xx); break
     if free: break
-SW_ = {'teeth': (0.80, 0.76, 0.64), 'mouth': (0.22, 0.06, 0.06), 'gum': (0.45, 0.16, 0.15)}
+SW_ = {'teeth': (0.78, 0.72, 0.58), 'mouth': (0.36, 0.11, 0.10), 'gum': (0.50, 0.18, 0.17)}
 bimg_a = np.asarray(bimg).copy(); SWUV = {}
 for k_, (nm_, colr) in enumerate(SW_.items()):
     yy, xx = free[0], free[1] + k_ * 16; bimg_a[yy:yy + 16, xx:xx + 16] = (np.array(colr) * 255).astype(np.uint8)
@@ -432,7 +473,7 @@ for rr in range(16):
         if os.environ.get('DBG') and rr >= 8: bimg_a[GY + rr, GX + cc] = (0, 255, 0)
         if os.environ.get('DBG') and rr < 8: bimg_a[GY + rr, GX + cc] = (255, 0, 255)
 def seam_uv(theta, row):   # theta unwrapped (0 .. 2pi + a bit), row 0 head .. 1 body
-    u = GX + 0.5 + np.clip((theta - 0) / (2 * np.pi), 0, 1.03) * NB; v = GY + 1.5 + row * 13
+    u = GX + 1.0 + np.clip((theta - 0) / (2 * np.pi), 0, 1.0) * (NB - 0.5); v = GY + 1.5 + row * 13
     return [0.5 + u / TW * 0.5, 1 - v / TW]
 bimg = Image.fromarray(bimg_a)
 atlas.paste(bimg, (TW, 0))
@@ -455,7 +496,7 @@ for t_, tl_ in zip(_ht[_lowm], _htl[_lowm]):
     w_ = sm(under_top(zv) + 0.06, under_top(zv) + 0.004, yv)
     xw = l1[ins] * Hp[hmap[t_[0]], 0] + l2[ins] * Hp[hmap[t_[1]], 0] + l3[ins] * Hp[hmap[t_[2]], 0]
     zw = l1[ins] * Hp[hmap[t_[0]], 2] + l2[ins] * Hp[hmap[t_[1]], 2] + l3[ins] * Hp[hmap[t_[2]], 2]
-    thv = np.mod(np.arctan2(xw - NCX, zw - NCZ) - th0, 2 * np.pi) / (2 * np.pi) * NB
+    thv = np.mod(np.arctan2(-(xw - NCX), -(zw - NCZ)) - th0, 2 * np.pi) / (2 * np.pi) * NB
     py_ = (TW - 1 - (Y[ins] - 0.5)).astype(int); px_ = (X[ins] - 0.5).astype(int); hcov[py_, px_] = True
     i0_ = np.floor(thv).astype(int) % NB; f_ = (thv - np.floor(thv))[:, None]; tgt[py_, px_] = ring[i0_] * (1 - f_) + ring[(i0_ + 1) % NB] * f_
     wsum[py_, px_] = np.maximum(wsum[py_, px_], w_)
@@ -540,7 +581,7 @@ zip_(ring_l(rows[-1]), Bs)
 SPa = np.array(SP_); st = np.array(st)
 fn_ = np.cross(SPa[st[:, 1]] - SPa[st[:, 0]], SPa[st[:, 2]] - SPa[st[:, 0]]); cen_ = SPa[st].mean(1)
 radial = cen_ - SPa.mean(0); radial[:, 1] = 0
-flip = np.sum(fn_ * radial, 1) < 0; st[flip] = st[flip][:, [0, 2, 1]]
+if np.median(np.sum(fn_ * radial, 1)) < 0: st = st[:, [0, 2, 1]]   # the zipper winds every triangle the same way: flip all or none
 add_part(SPa, np.array([[SUVk[v] for v in t_] for t_ in st]), st, np.array(SW__))
 print('seam strip tris', len(st))
 # boots: their own clean shapes; the bare feet inside them are dropped
@@ -604,6 +645,28 @@ front_ = (loc_bag[:, 2] > 0.03) & (np.abs(loc_bag[:, 1]) < 0.028) & (np.abs(loc_
 bag_uv = np.array([[SWUV['teeth'] if front_[v] else SWUV['mouth'] for v in t_] for t_ in bag_tri])
 add_part(BG, bag_uv, bag_tri, BGW)
 verts = np.array(verts, np.float32); uvs = np.array(uvs, np.float32); wts = np.array(wts); tris = np.array(tris, np.uint32)
+# close any tiny holes left where the pieces meet (by position), e.g. where the neck seam's ring closes on itself
+from collections import Counter as _C2
+_k = np.round(verts / 1e-5).astype(np.int64); _, _inv = np.unique(_k, axis=0, return_inverse=True); _inv = _inv.ravel()
+_rep = {}
+for i_, m_ in enumerate(_inv): _rep.setdefault(m_, i_)
+_E = _C2()
+for a_, b_, c_ in _inv[tris]:
+    for u_, v_ in ((a_, b_), (b_, c_), (c_, a_)): _E[(u_, v_)] += 1
+_bd = {}
+for (u_, v_) in _E:
+    if (v_, u_) not in _E: _bd[u_] = v_
+_seen = set(); _fill = []
+for s0 in list(_bd):
+    if s0 in _seen: continue
+    lp = [s0]; _seen.add(s0); cur = _bd.get(s0)
+    while cur is not None and cur != s0 and len(lp) < 12: lp.append(cur); _seen.add(cur); cur = _bd.get(cur)
+    if cur != s0 or len(lp) > 6: continue
+    pp = verts[[_rep[m_] for m_ in lp]]
+    if pp[:, 1].mean() < 1.4: continue                                  # only up at the neck / head
+    for k_ in range(1, len(lp) - 1): _fill.append((_rep[lp[0]], _rep[lp[k_ + 1]], _rep[lp[k_]]))
+if _fill: tris = np.vstack([tris, np.array(_fill, np.uint32)])
+print('closed tiny holes with', len(_fill), 'triangles')
 # glTF uv: v down from the top of the image
 uv_gl = np.stack([uvs[:, 0], 1 - uvs[:, 1]], 1).astype(np.float32)
 # smooth normals over shared positions

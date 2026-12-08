@@ -164,9 +164,10 @@
       Qm[B.neck2].copy(Qm[B.neck1]).multiply(rx(-lean * 0.23 + hx * 0.3 - P.back * 0.1 - hunch * 0.3)).multiply(ry(hy * 0.3 + yaw * 0.1)).multiply(rz(hr * 0.3));
       Qm[B.head].copy(Qm[B.neck2]).multiply(ry(hy * 0.5)).multiply(rz(hr * 0.4)).multiply(rx(hx * 0.7 - hunch * 0.15 + tuck));
       // jaw: hangs a touch open; gapes and works when he's after you, drops in the grab, slack when stunned
-      const jt = grab ? 0.42 : P.jaw > 0.06 ? P.jaw : chase ? 0.26 + 0.12 * Math.sin(t * 6.5) : stun ? 0.22 : (this.rig.v >= 2 ? 0.012 : 0.05) + 0.012 * Math.sin(t * 0.6);
+      const jt = grab ? (this.rig.v >= 2 ? 0.2 : 0.42) : P.jaw > 0.06 ? P.jaw : chase ? (this.rig.v >= 2 ? 0.08 + 0.05 * Math.sin(t * 6.5) : 0.26 + 0.12 * Math.sin(t * 6.5)) : stun ? 0.22 : (this.rig.v >= 2 ? 0.012 : 0.05) + 0.012 * Math.sin(t * 0.6);
       const vl = TH.Audio.voiceLevel ? TH.Audio.voiceLevel() : 0; // talking: the jaw follows his voice
-      const jt2 = vl > 0.02 ? Math.max(jt * 0.5, 0.02 + vl * 0.2) : jt;
+      const jtS = this.rig.v >= 2 ? Math.min(jt * 0.55, 0.2) : jt; // the new head's real jaw opens less far than the old mask's
+      const jt2 = vl > 0.02 ? Math.max(jtS * 0.5, 0.02 + vl * 0.2) : jtS;
       S.jaw = (S.jaw || 0) + (jt2 - (S.jaw || 0)) * Math.min(1, dt * (vl > 0.02 ? 18 : 8)); bones[B.jaw].quaternion.setFromAxisAngle(X, S.jaw);
       // ribs and belly breathe: the chest swells, then the belly a moment later
       const b2 = Math.sin(br - 0.7);
