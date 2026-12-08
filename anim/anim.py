@@ -88,6 +88,7 @@ def pose(ob, frame, hips, fwd, up, bend=0.0, twist=0.0, side=0.0, head=(0, 0, 0)
         if elbows: bpy.data.objects['%s_elbow%s' % (nm, sd)].location = G2B(elbows[k])
         if knees: bpy.data.objects['%s_knee%s' % (nm, sd)].location = G2B(knees[k])
     ob['curlL'], ob['curlR'] = curl
+    if ob is DY: point_feet(ob)
     # keys
     for pb in ob.pose.bones:
         if pb.name == 'hips': pb.keyframe_insert('location', frame=frame)
@@ -95,6 +96,22 @@ def pose(ob, frame, hips, fwd, up, bend=0.0, twist=0.0, side=0.0, head=(0, 0, 0)
     for sd in 'LR':
         for kind in ('hand', 'foot', 'elbow', 'knee'): bpy.data.objects['%s_%s%s' % (nm, kind, sd)].keyframe_insert('location', frame=frame)
     ob.keyframe_insert('["curlL"]', frame=frame); ob.keyframe_insert('["curlR"]', frame=frame)
+
+def point_feet(ob):
+    """ankles: keep the shoes on top of the floor. Standing they stay flat; kneeling or lying on your front the foot points
+       its toes back along the floor (plantar flex) just as far as it needs to, never through it"""
+    W = ob.matrix_world
+    for sd in 'LR':
+        best = 0.0
+        for k in range(0, 17):
+            th = -0.1 * k
+            set_local(ob, 'foot' + sd, eul(th, 0, 0)); bpy.context.view_layer.update()
+            pb = ob.pose.bones
+            low = min((W @ pb['toeTip' + sd].head).z, (W @ pb['ball' + sd].head).z)
+            if low >= 0.012: best = th; break
+            best = th
+        set_local(ob, 'foot' + sd, eul(best, 0, 0))
+    bpy.context.view_layer.update()
 
 def ik_on(ob):
     for sd in 'LR':

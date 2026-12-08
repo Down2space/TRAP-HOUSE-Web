@@ -1,3 +1,5 @@
+import math
+import re
 # Build the game's two rigged scans (Dylan = you, Tim) in Blender, exactly as the game skins them:
 # same joint positions, same skin weights, same textures. Game coords (x, y up, z) -> Blender (x, -z, y).
 import bpy, json, base64, os, math
@@ -49,6 +51,10 @@ def build(key, names, obj_scale=1.0, obj_loc=(0, 0, 0)):
         if (t - head[i]).length < 0.01: t = head[i] + Vector((0, 0.03, 0))
         b.tail = G2B(t)
         b.roll = 0
+        # limb bones: roll them so their local Z points the way the body faces and X is the joint's hinge, so the knee and
+        # elbow IK bends the joint without twisting the whole limb (a twisted shin carries the foot round backwards)
+        nm = names[i]
+        if re.match(r'^(thigh|shin|foot|up|upper|fore|hand)[LR]$', nm): b.align_roll(Vector((0, 1, 0)) if key == 'dylan' else Vector((0, -1, 0)))
     for i in range(n):
         if par[i] >= 0: eb[i].parent = eb[par[i]]; eb[i].use_connect = False
     bpy.ops.object.mode_set(mode='OBJECT')
@@ -119,6 +125,13 @@ for ob, U, F, H, T in ((dy, 'fore', 'shin', 'hand', 'foot'), (tim, 'fore', 'shin
         # the IK goes on the forearm / shin (chain of 2), its tail = the wrist / ankle
         ik(ob, ('fore' if nm == 'dylan' else 'fore') + s, 2, '%s_hand%s' % (nm, s), '%s_elbow%s' % (nm, s), bw(ob, U + s, 'tail'), bw(ob, U + s, 'head') + Vector((0, 0.4, 0)))
         ik(ob, 'shin' + s, 2, '%s_foot%s' % (nm, s), '%s_knee%s' % (nm, s), bw(ob, 'shin' + s, 'tail'), bw(ob, 'shin' + s, 'head') + Vector((0, -0.5, 0)))
+        # knees and elbows are hinges: bend only around their own side-to-side axis, and only the natural way
+        for jb, lo, hi in (('shin' + s, -150, 0), ('fore' + s, 0, 150)):
+            pb = ob.pose.bones[jb]; pb.lock_ik_y = pb.lock_ik_z = True; pb.use_ik_limit_x = True
+            pb.ik_min_x, pb.ik_max_x = math.radians(lo), math.radians(hi)
+            # start slightly bent the right way (a dead-straight hinge can't decide which way to fold)
+            pb.rotation_mode = 'QUATERNION'; pb.rotation_quaternion = Quaternion((1, 0, 0), math.radians(-12 if lo < 0 else 12))
+        for rb in ('thigh' + s, ('up' if nm == 'dylan' else 'upper') + s): ob.pose.bones[rb].lock_ik_y = True  # no spinning the whole limb round its own length
         for c in ob.pose.bones['fore' + s].constraints: c.influence = 0.0
         for c in ob.pose.bones['shin' + s].constraints: c.influence = 0.0
 
