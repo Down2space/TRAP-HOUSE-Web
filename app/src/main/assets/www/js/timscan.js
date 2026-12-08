@@ -47,7 +47,7 @@
       const bones = R.bones.map(([name]) => { const b = new THREE.Bone(); b.name = name; return b; });
       R.bones.forEach(([, p, pos], i) => { const q = p < 0 ? [0, 0, 0] : R.bones[p][2]; bones[i].position.set(pos[0] - q[0], pos[1] - q[1], pos[2] - q[2]); if (p >= 0) bones[p].add(bones[i]); });
       const mat = src.material.clone(); mat.skinning = true; if (mat.map) mat.map.encoding = THREE.sRGBEncoding; mat.userData.noPBR = true;
-      const skin = new THREE.SkinnedMesh(geo, mat); skin.frustumCulled = false; skin.castShadow = true; skin.receiveShadow = true;
+      const skin = new THREE.SkinnedMesh(geo, mat); skin.frustumCulled = false; skin.castShadow = true; skin.receiveShadow = false;
       const g = new THREE.Group(); g.name = 'timScan'; g.scale.setScalar(this.scale); g.position.z = (R.gz != null ? R.gz : 0.10) * this.scale;
       g.add(bones[0]); g.add(skin); m.root.add(g); g.updateMatrixWorld(true); skin.bind(new THREE.Skeleton(bones));
       m.body.traverse((o) => { if (o.isMesh || o.isSprite) o.visible = false; }); // the old block body (and its plank) is never drawn again
@@ -65,7 +65,7 @@
       }
       const fingers = {}; for (const s of ['R', 'L']) fingers[s] = R.fingers[s].map((f) => ({ b: f.b, ax: f.axes.map(V3) }));
       // the eye glints sit in his sockets
-      if (m.glowMat) [-1, 1].forEach((sd, k) => { const sp = new THREE.Sprite(m.glowMat); sp.scale.set(0.045, 0.045, 1); if (R.eyes) sp.position.fromArray(R.eyes[k]); else sp.position.set(sd * 0.035, 0.058, 0.088); /* deep in the sockets: brow and cheekbones hide it from the side */ bones[B.head].add(sp); });
+      if (m.glowMat) [-1, 1].forEach((sd, k) => { const sp = new THREE.Sprite(m.glowMat); sp.scale.set(0.036, 0.036, 1); if (R.eyes) sp.position.fromArray(R.eyes[k]); else sp.position.set(sd * 0.035, 0.058, 0.088); /* deep in the sockets: brow and cheekbones hide it from the side */ bones[B.head].add(sp); });
       m.scan = { g, skin, bones, B, maps, fingers, par: R.bones.map((b) => b[1]), rest0: bones[B.hips].position.clone(), Qm: bones.map(() => new THREE.Quaternion()), t0: performance.now() };
       if (TH.Linear) TH.Linear.fix(g);
     },
