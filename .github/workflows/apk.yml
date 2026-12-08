@@ -13,13 +13,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
       - run: gradle :app:assembleRelease --no-daemon
-      - run: cp app/build/outputs/apk/release/app-release.apk TRAP-HOUSE.apk
+      - run: cp app/build/outputs/apk/release/app-release.apk RENT.apk
       - uses: actions/upload-artifact@v4
-        with: { name: TRAP-HOUSE-apk, path: TRAP-HOUSE.apk }
+        with: { name: RENT-apk, path: RENT.apk }
       - name: Publish as a release (easy to download on your phone)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: TRAP HOUSE build ${{ github.run_number }}
-          files: TRAP-HOUSE.apk
+          name: RENT build ${{ github.run_number }}
+          files: RENT.apk
           make_latest: true
