@@ -43,19 +43,30 @@
         if (f.candle) k *= 0.8 + Math.sin(t * 13 + f.x * 3) * 0.08 + Math.sin(t * 31 + f.z * 5) * 0.06 + Math.random() * 0.06; // candles gutter, they don't blink out
         else if (f.flicker) {
           if (f.dead > 0) { f.dead -= dt; k = 0.02; }
-          else { k *= 0.85 + Math.sin(t * 23 + f.x) * 0.08 + Math.sin(t * 57 + f.z) * 0.07; if (Math.random() < dt * 0.35) f.dead = 0.08 + Math.random() * (Math.random() < 0.25 ? 1.8 : 0.3); }
+          else { k *= 0.9 + Math.sin(t * 7 + f.x) * 0.05 + Math.sin(t * 17 + f.z) * 0.03; if (Math.random() < dt * 0.07) f.dead = 0.08 + Math.random() * (Math.random() < 0.25 ? 1.8 : 0.3); }
         }
         f.cur = k * (f.moon ? 1 : 0.55 + 0.45 * dark);
         if (f.mat) { const q = Math.min(1, f.cur * (f.candle ? 1.6 : 1) + 0.12); if (f.candle) f.mat.color.setRGB(q, 0.62 * q, 0.28 * q); else f.mat.color.setRGB(q, 0.86 * q, 0.55 * q); }
-        f.score = f.cur < 0.03 ? 999 : Math.hypot(f.x - cp.x, f.z - cp.z) + (f.level >= lvA && f.level <= lvB ? 0 : 9) + (!onStair && (f.y - cp.y > 3.2 || cp.y - f.y > 3.2) ? 6 : onStair ? Math.abs(f.y - cp.y) * 0.5 : 0);
+        // which bulbs deserve a real light depends only on where you are, not on whether a bulb is blinking right now:
+        // before, a bulb dying for a moment reshuffled the whole pool and every lamp in the room jumped
+        f.score = f.power <= 0 ? 999 : Math.hypot(f.x - cp.x, f.z - cp.z) + (f.level >= lvA && f.level <= lvB ? 0 : 9) + (!onStair && (f.y - cp.y > 3.2 || cp.y - f.y > 3.2) ? 6 : onStair ? Math.abs(f.y - cp.y) * 0.5 : 0);
       });
-      const order = F.slice().sort((a, b) => a.score - b.score);
-      this.pool.forEach((l, i) => {
-        const f = order[i];
-        if (!f || f.score >= 999) { l.intensity = 0; return; }
-        l.position.set(f.x, f.y, f.z); l.distance = f.range || 13;
-        if (l._c !== f.color) { l.color.setHex(f.color || 0xffd8a0); l._c = f.color; }
-        l.intensity = 1.4 * f.cur * (this.k || 1);
+      const n = this.pool.length, order = F.filter((f) => f.score < 999).sort((a, b) => a.score - b.score);
+      const keep = new Set(order.slice(0, n + 2)), want = order.slice(0, n);
+      // lights fade out before they move to another bulb, and fade in once they get there
+      this.pool.forEach((l) => { if (l._f && !keep.has(l._f)) l._go = true; if (l._f && want.includes(l._f)) l._go = false; });
+      const taken = new Set(this.pool.filter((l) => l._f && !l._go).map((l) => l._f));
+      // a nearer bulb is waiting with no light: let go of the furthest ones we were only holding on to
+      let missing = want.filter((q) => !taken.has(q)).length - this.pool.filter((l) => !l._f || l._go).length;
+      this.pool.filter((l) => l._f && !l._go && !want.includes(l._f)).sort((a, b) => b._f.score - a._f.score).forEach((l) => { if (missing-- > 0) { l._go = true; taken.delete(l._f); } });
+      this.pool.forEach((l) => {
+        if (!l._f || (l._go && (l._a || 0) <= 0.01)) {
+          const f = want.find((q) => !taken.has(q));
+          if (f) { l._f = f; l._go = false; l._a = l._a || 0; taken.add(f); l.position.set(f.x, f.y, f.z); l.distance = f.range || 13; if (l._c !== f.color) { l.color.setHex(f.color || 0xffd8a0); l._c = f.color; } }
+          else { l._f = null; l._a = 0; }
+        }
+        l._a = Math.max(0, Math.min(1, (l._a || 0) + (l._f && !l._go ? dt * 3 : -dt * 4)));
+        l.intensity = l._f ? 1.4 * l._f.cur * (this.k || 1) * l._a : 0;
       });
     },
   };

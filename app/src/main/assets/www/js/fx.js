@@ -125,7 +125,7 @@
       vec3 toSRGB(vec3 c){ c = max(c, 0.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0/2.4)) - 0.055, step(0.0031308, c)); }
       void main(){
         vec2 d = vUv - 0.5; float r2 = dot(d, d);
-        float ca = 0.0016 + 0.006 * danger;
+        float ca = 0.0006 + 0.006 * danger;   // only a whisper of colour fringing until he's on you
         vec3 col;
         col.r = texture2D(tDiffuse, vUv + d * ca * 2.0).r;
         col.g = texture2D(tDiffuse, vUv).g;
@@ -150,7 +150,12 @@
     init(renderer, scene, camera) {
       this.renderer = renderer; this.scene = scene; this.camera = camera;
       if (!TH.tier.hi() || !THREE.EffectComposer) return;
-      const w = innerWidth, h = innerHeight, C = (this.composer = new THREE.EffectComposer(renderer));
+      const w = innerWidth, h = innerHeight;
+      // multisampled buffers: without them the post-processing path has no anti-aliasing at all, and thin bright edges
+      // (white door casings, trim, banisters) crawl and flicker as you move
+      let rt; if (renderer.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget) { const pr0 = renderer.getPixelRatio();
+        rt = new THREE.WebGLMultisampleRenderTarget(w * pr0, h * pr0, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat }); rt.samples = 4; }
+      const C = (this.composer = new THREE.EffectComposer(renderer, rt));
       C.setPixelRatio(renderer.getPixelRatio());
       if (TH.tier.ultra() && THREE.SSAOPass && THREE.SimplexNoise) {
         const ss = (this.ssao = new THREE.SSAOPass(scene, camera, w, h));

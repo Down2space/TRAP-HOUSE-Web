@@ -105,8 +105,8 @@
       const trim = TH.Tex.trim(false), head = TH.Tex.trim(true); // painted white, one solid board per side, grain running up the sides and along the head
       // (the head sits right on top of the opening; outside walls get a second set of casings over the siding so the frame isn't swallowed by it)
       const casing = (dep, off) => {
-        if (axis === 'x') { addMesh(new THREE.BoxGeometry(0.1, 2.3, dep), trim, g0, y0 + 1.15, k + off); addMesh(new THREE.BoxGeometry(0.1, 2.3, dep), trim, g1, y0 + 1.15, k + off); addMesh(new THREE.BoxGeometry(g.w + 0.2, 0.1, dep), head, g.c, y0 + 2.25, k + off); }
-        else { addMesh(new THREE.BoxGeometry(dep, 2.3, 0.1), trim, k + off, y0 + 1.15, g0); addMesh(new THREE.BoxGeometry(dep, 2.3, 0.1), trim, k + off, y0 + 1.15, g1); addMesh(new THREE.BoxGeometry(dep, 0.1, g.w + 0.2), head, k + off, y0 + 2.25, g.c); }
+        if (axis === 'x') { addMesh(new THREE.BoxGeometry(0.1, 2.2, dep), trim, g0, y0 + 1.1, k + off); addMesh(new THREE.BoxGeometry(0.1, 2.2, dep), trim, g1, y0 + 1.1, k + off); addMesh(new THREE.BoxGeometry(g.w + 0.2, 0.1, dep + 0.012), head, g.c, y0 + 2.25, k + off); }
+        else { addMesh(new THREE.BoxGeometry(dep, 2.2, 0.1), trim, k + off, y0 + 1.1, g0); addMesh(new THREE.BoxGeometry(dep, 2.2, 0.1), trim, k + off, y0 + 1.1, g1); addMesh(new THREE.BoxGeometry(dep + 0.012, 0.1, g.w + 0.2), head, k + off, y0 + 2.25, g.c); } // sides stop under the head board, so no two faces share a spot
       };
       casing(T + 0.06, 0); if (ext) casing(0.04, ext * (T / 2 + 0.07));
     });
