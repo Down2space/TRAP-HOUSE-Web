@@ -179,14 +179,14 @@
       const up = this._t1 || (this._t1 = new THREE.Quaternion()), fore = this._t2 || (this._t2 = new THREE.Quaternion());
       for (const s of ['R', 'L']) {
         const arm = s === 'R' ? m.armR : m.armL, side = s === 'R' ? 1 : -1, pSide = s === 'L' ? ph : ph + Math.PI;
-        const own = !(grab || kk > 0), al = (own ? -0.14 - Math.sin(pSide) * a * (0.42 + 0.26 * runS) : arm.rotation.x) + P.al[s]; // arms hang a little forward, always
+        const own = !(grab || kk > 0), al = (own ? -0.12 - Math.sin(pSide - 0.25) * a * (0.3 + 0.38 * runS) : arm.rotation.x) + P.al[s]; // the arm swing trails the legs a touch // arms hang a little forward, always
         const fwd = Math.max(0, -al), swingV = ((S['pa' + s] === undefined ? al : S['pa' + s]) - al) / dt; S['pa' + s] = al;
         // collarbone: the shoulder rides forward and up as the arm comes forward, and lifts with each breath
         const prot = Math.max(-0.12, Math.min(0.25, -al * 0.12)) + hunch * 0.2, elev = 0.1 * fwd + breathe * 0.015 * depth + (grab ? 0.1 : 0) - (stun ? 0.08 : 0) + P.sh[s] + (own ? 0.035 * a * Math.sin(pSide) : 0);
         Qm[B['clav' + s]].copy(Qm[B.upperChest]).multiply(rz(side * elev)).multiply(ry(-side * prot));
         up.copy(Qm[B['clav' + s]]).multiply(rx(al)).multiply(rz(out[s] + (grab ? -side * 0.18 : 0)));
         Qm[B['up' + s]].copy(up).multiply(maps['up' + s]);
-        const el = (own ? -0.42 - runS * a * 0.45 - 0.12 * a * Math.max(0, Math.sin(pSide + 0.6)) : arm.userData.elbow.rotation.x) - 0.12 - Math.max(0, -(al - P.al[s])) * 0.55 * (own ? 1 - runS * 0.6 : 0.4) + P.el[s];
+        const el = (own ? -0.36 - runS * a * 0.5 - 0.1 * a * Math.max(0, Math.sin(pSide + 0.6)) : arm.userData.elbow.rotation.x) - 0.12 - Math.max(0, -(al - P.al[s])) * 0.9 * (own ? 1 - runS * 0.5 : 0.4) + P.el[s]; // the elbow folds as the arm comes forward
         fore.copy(up).multiply(rx(el)).multiply(ry(-side * 0.3 + P.fy[s])); // the forearm turns the palm a little back toward the leg
         Qm[B['fore' + s]].copy(fore).multiply(maps['fore' + s]);
         const lag = Math.max(-0.35, Math.min(0.35, swingV * 0.05));
@@ -219,7 +219,7 @@
       for (const s of ['R', 'L']) {
         const p = s === 'L' ? ph : ph + Math.PI, pm = wrap(p), PI = Math.PI;
         // stride cycle (pm): 0 mid-stance, pi/2 leg back / toe-off, pi mid-swing, 3pi/2 leg forward / heel strike
-        const thW = 0.42 * Math.sin(p), knW = 0.14 + 0.92 * G(pm, 0.9 * PI, 0.4 * PI) + 0.2 * G(pm, 1.65 * PI, 0.24 * PI);
+        const thW = 0.4 * Math.sin(p) - 0.2 * G(pm, 1.05 * PI, 0.32 * PI), knW = 0.1 + 0.78 * G(pm, 0.98 * PI, 0.3 * PI) + 0.14 * G(pm, 1.7 * PI, 0.2 * PI); // the thigh leads the swing, so the shin never flicks up behind
         const thR = 0.56 * Math.sin(p) - 0.2 - 0.12 * G(pm, 1.25 * PI, 0.3 * PI), knR = 0.22 + 1.12 * G(pm, 0.95 * PI, 0.42 * PI) + 0.26 * G(pm, 1.62 * PI, 0.2 * PI);
         let th = a * (thW + (thR - thW) * runS) + P.th + tuck + CR.th * (1 - kk), kn = a * (knW + (knR - knW) * runS) + P.kn + CR.kn * (1 - kk);
         if (kk > 0) { const K = s === 'R' ? KN.back : KN.front; th += (K[0] - th) * kk; kn += (K[1] - kn) * kk; }
