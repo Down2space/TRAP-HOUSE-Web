@@ -35,15 +35,22 @@
     // the rain itself: a looped wash of noise, duller indoors, drumming on the roof upstairs
     audio(dt, out, lv) {
       const A = TH.Audio; if (!A.ctx) return;
-      if (!this.bus) {
+      if (!this.bus && A.bufs.rain) { // a recorded rain loop (from the storm recording), seamless
+        const c = A.ctx, s = c.createBufferSource(); s.buffer = A.bufs.rain; s.loop = true; s.loopStart = 0.04; s.loopEnd = A.bufs.rain.duration - 0.04;
+        const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6000; const g = c.createGain(); g.gain.value = 0;
+        s.connect(lp); lp.connect(g); g.connect(A.master); s.start(0, Math.random() * 20); this.bus = { lp, g, rec: true };
+      }
+      if (!this.bus && A.bufs.rainSynth) {
         const c = A.ctx, mk = (f, q, type) => { const s = c.createBufferSource(); s.buffer = A.noiseBuf; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; s.connect(fl); s.start(0, Math.random()); return fl; };
         const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6000; const g = c.createGain(); g.gain.value = 0; lp.connect(g); g.connect(A.master);
         mk(2600, 0.4, 'bandpass').connect(lp); mk(700, 0.6, 'bandpass').connect(lp); const hiss = mk(7000, 0.5, 'highpass'); const hg = c.createGain(); hg.gain.value = 0.4; hiss.connect(hg); hg.connect(lp);
         this.bus = { lp, g };
       }
       const playing = TH.state.mode === 'play' || TH.state.mode === 'pause';
-      const vol = playing ? this.k * (0.06 + 0.28 * out + (lv >= 1 ? 0.06 : 0)) * (lv < 0 ? 0.35 : 1) : 0;
-      const t = A.ctx.currentTime; this.bus.g.gain.setTargetAtTime(vol, t, 0.4); this.bus.lp.frequency.setTargetAtTime(out > 0.5 ? 7000 : lv < 0 ? 500 : 1300, t, 0.4);
+      if (!this.bus) return;
+      // outside: the full downpour; upstairs: drumming on the roof right above you; downstairs: a soft wash on the walls and windows; cellar: barely there
+      const vol = playing ? this.k * (0.16 + 0.5 * out + (lv >= 1 ? 0.12 : 0)) * (lv < 0 ? 0.3 : 1) : 0;
+      const t = A.ctx.currentTime; this.bus.g.gain.setTargetAtTime(vol, t, 0.4); this.bus.lp.frequency.setTargetAtTime(out > 0.5 ? 12000 : lv < 0 ? 450 : lv >= 1 ? 2600 : 1500, t, 0.4);
     },
     strike() { // lightning, then the thunder a moment later - closer storms are louder and quicker
       const p = this.plan(), near = Math.min(1, p.thunder * (0.4 + Math.random() * 0.7)), lit = p.storm > 0 || Math.random() < 0.25;

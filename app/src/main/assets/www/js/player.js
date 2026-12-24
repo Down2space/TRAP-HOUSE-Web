@@ -71,9 +71,26 @@
       TH.Bus.emit('hide', null);
     },
 
+    // being choked: you're pulled in toward him and lifted onto your toes, the view locked on his face, shaking, tipping as you struggle
+    chokeCam(dt) {
+      const E = TH.Enemy, C = E.choke, cam = this.camera, t = C.t, K = window.__CH || {};
+      const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+      const grip = sm(0.3, 0.45, t), lift = sm(0.45, 1.3, t);
+      const h = E.mouth(), dx = h.x - this.pos.x, dz = h.z - this.pos.z, d = Math.hypot(dx, dz) || 1;
+      if (C.cy === undefined) { C.cy = cam.position.y; C.yaw0 = this.yaw; C.p0 = this.pitch; }
+      const pull = (K.pull || 0.08) * grip, y = C.cy + (K.lift || 0.13) * lift;
+      const shake = grip * (0.006 + 0.01 * lift), r = () => (Math.random() - 0.5) * 2;
+      cam.position.set(this.pos.x + (dx / d) * pull + r() * shake, y + r() * shake, this.pos.z + (dz / d) * pull + r() * shake);
+      const yaw = Math.atan2(-dx, -dz), pitch = Math.max(-0.3, Math.min(0.3, Math.atan2(h.y - cam.position.y, Math.max(0.2, d - pull)) - (K.down === undefined ? 0.7 : K.down))); // his face at the top, his arms coming at your throat below
+      const k = sm(0, 0.25, t); this.yaw = TH.util.angleLerp(C.yaw0, yaw, k); this.pitch = C.p0 + (pitch - C.p0) * k;
+      cam.rotation.set(this.pitch + r() * shake * 1.5, this.yaw + r() * shake * 1.5, Math.sin(t * 7) * 0.03 * grip + 0.07 * lift);
+      this.vm.visible = false;
+    },
+
     update(dt, t) {
       if (TH.state.cinematic) return; // the car owns the camera
       if (this.clipHold && TH.state.caught) { this.vm.visible = false; return; } // lying on the floor where he dragged you, looking up at him
+      if (TH.state.caught && TH.Enemy.choke) { this.chokeCam(dt); return; } // his hands round your throat
       if (this.clip) { TH.Clips.updatePlayer(dt); this.vm.visible = false; this.moveMag = 0; this.speed = 0; this.vx = this.vz = 0; return; } // crawling under / out from a bed, or being dragged out
       if (TH.state.travel) {
         const tr = TH.state.travel; tr.t = Math.min(1, tr.t + dt / tr.dur);

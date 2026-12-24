@@ -109,8 +109,9 @@
 
     caught(fromHide, next) {
       $('caught-text').textContent = fromHide ? 'He saw where you hid. He dragged you out.' : (TH.state.day >= TH.state.maxDays ? 'That was your last day.' : `You have ${TH.state.maxDays - TH.state.day} day${TH.state.maxDays - TH.state.day === 1 ? '' : 's'} left.`);
-      setTimeout(() => { $('caught').hidden = false; }, 650);
-      setTimeout(() => { $('caught').hidden = true; next(); }, 3200);
+      const hold = !fromHide && TH.Enemy.choke ? 1750 : 650; // let the choke play out before the screen comes up
+      setTimeout(() => { $('caught').hidden = false; }, hold);
+      setTimeout(() => { $('caught').hidden = true; next(); }, hold + 2550);
     },
     win(s) {
       $('win-text').textContent = s.route === 'fire' ? 'Tim Wright’s finest rental goes up like dry kindling. For a second there’s a shape standing in the burning doorway, perfectly still. Then the roof comes down.' : s.route === 'car' ? 'Tires spitting gravel. The garage shrinks in the mirror. Somewhere behind you, he’s standing in the driveway.' : s.route === 'gate' ? 'The gate scrapes open. Wet grass, the alley, a dog barking somewhere far off. You run and you don’t stop.' : 'Cold air. Dead lawn. A FOR RENT sign. You don’t look back.';

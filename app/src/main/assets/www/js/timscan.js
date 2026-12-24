@@ -135,7 +135,7 @@
       const G = (pm, c, w) => { let d = Math.abs(pm - c); d = Math.min(d, 2 * Math.PI - d); return Math.exp(-(d * d) / (w * w)); }; // smooth bump on the stride cycle
       const wrap = (x) => ((x % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
       const ph = E.phase || 0, sw = Math.sin(ph), cw = Math.cos(ph);
-      const grab = m.armL.rotation.x < -1.45 && m.armR.rotation.x < -1.4; // the catch (kill cam / tapes)
+      const ch = TH.state.caught && E.choke ? m.choke : null, grab = (m.armL.rotation.x < -1.45 && m.armR.rotation.x < -1.4) || !!(ch && ch.grip > 0.5); // the catch (kill cam / tapes, and his hands on your throat)
       const kk = Math.max(0, kneel ? Math.min(1, (1.2 - E.kneelT) * 4, E.kneelT * 4) : stun ? Math.min(1, E._stunIn || 0) : 0);
       const idleOK = E.state === 'patrol' && v < 0.25 && kk === 0 && !grab && !stun;
       const P = this.creep(S, t, dt, idleOK, chase, grab || kk > 0);
@@ -184,7 +184,7 @@
         // collarbone: the shoulder rides forward and up as the arm comes forward, and lifts with each breath
         const prot = Math.max(-0.12, Math.min(0.25, -al * 0.12)) + hunch * 0.2, elev = 0.1 * fwd + breathe * 0.015 * depth + (grab ? 0.1 : 0) - (stun ? 0.08 : 0) + P.sh[s] + (own ? 0.035 * a * Math.sin(pSide) : 0);
         Qm[B['clav' + s]].copy(Qm[B.upperChest]).multiply(rz(side * elev)).multiply(ry(-side * prot));
-        up.copy(Qm[B['clav' + s]]).multiply(rx(al)).multiply(rz(out[s] + (grab ? -side * 0.18 : 0)));
+        up.copy(Qm[B['clav' + s]]).multiply(ch ? ry(side * ch.inw * ch.reach) : rx(0)).multiply(rx(al)).multiply(rz(out[s] * (ch ? 1 - ch.reach : 1) + (grab && !ch ? -side * 0.18 : 0))); // choking: both arms swing in so the hands meet round your neck
         Qm[B['up' + s]].copy(up).multiply(maps['up' + s]);
         const el = (own ? -0.36 - runS * a * 0.5 - 0.1 * a * Math.max(0, Math.sin(pSide + 0.6)) : arm.userData.elbow.rotation.x) - 0.12 - Math.max(0, -(al - P.al[s])) * 0.9 * (own ? 1 - runS * 0.5 : 0.4) + P.el[s]; // the elbow folds as the arm comes forward
         fore.copy(up).multiply(rx(el)).multiply(ry(-side * 0.3 + P.fy[s])); // the forearm turns the palm a little back toward the leg

@@ -343,7 +343,7 @@
       { const run = []; for (let i = 0; i < 19; i++) { const t = (i + 1) / 19; run.push(bx(1.1, 0.012, 5 / 19, -1.9, t * HH + 0.006, 4.5 - (i + 0.5) * (5 / 19))); run.push(bx(1.1, HH / 19, 0.012, -1.9, (i + 0.5) / 19 * HH, 4.5 - i * (5 / 19) + 0.007)); } H.addMesh(merge(run), H.fabricMat(0x5a1e1e), 0, 0, 0); }
 
       // Upstairs hall
-      D.rug(1, 1.1, 7, 1.1, 9, 0); D.rug(1, 1.1, -4.5, 1.1, 8, 0); D.chandelier(1, 0.8, 8, 0.4); D.radiator(1, 2.82, -2.8, -Math.PI / 2);
+      D.rug(1, 1.1, 1.5, 1.1, 20, 0); // one unbroken runner the length of the hall, past the top of the stairs D.chandelier(1, 0.8, 8, 0.4); D.radiator(1, 2.82, -2.8, -Math.PI / 2);
       D.cobweb(1, 2.75, 11.75, (3 * Math.PI) / 4); D.mold(1, 1, HH - 0.03, -5.5, Math.PI / 2, 0, 1.4); D.painting(1, -2.88, 1.8, 10.2, Math.PI / 2, 0.6, 0.8, 300);
       // Master bedroom
       D.rug(1, -11, 8, 3, 2.2, 0); D.curtains(1, -15.88, 10, Math.PI / 2, 1.1); D.curtains(1, -14.2, 11.88, Math.PI, 1.1);
@@ -452,11 +452,27 @@
     },
     // the TV can be turned up full to make a racket somewhere else: he comes to shut it off
     register() {
-      const T = D.tvSet; if (!T) return; T.state = 'quiet';
+      const T = D.tvSet; if (!T) return; T.state = 'quiet'; D.tvPause();
       TH.Interact.add({ x: T.x + T.fx * 0.75, z: T.z + T.fz * 0.75, level: T.level, y: T.level * TH.House.H + 0.7, r: 1.6,
-        bias: () => 0.5, prompt: () => (T.state === 'loud' ? 'TURN THE TV OFF' : T.state === 'off' ? 'TURN THE TV ON (LOUD)' : 'TURN THE TV UP ALL THE WAY'), short: () => (T.state === 'loud' ? 'OFF' : 'TURN UP'),
-        use: () => { if (T.state === 'loud') { T.state = 'off'; TH.Audio.play('handle', { x: T.x, y: 0.8, z: T.z }, 8); } else { T.state = 'loud'; T.noiseT = 0; TH.UI.toast('Static roars out of the set. Get away from it.'); } } });
+        bias: () => 0.5, prompt: () => (T.state === 'loud' ? 'TURN THE TV OFF' : 'TURN THE TV ON'), short: () => (T.state === 'loud' ? 'OFF' : 'ON'),
+        use: () => { TH.Audio.play('handle', { x: T.x, y: 0.8, z: T.z }, 8);
+          if (T.state === 'loud') { T.state = 'off'; D.tvPause(); }
+          else { T.state = 'loud'; T.noiseT = 0; D.tvPlay(); TH.UI.toast(T.seen ? 'The news picks up where it left off. Loud.' : 'The old set crackles to life with the news. Loud.'); T.seen = true; } } });
     },
+    // the set plays a news report instead of static. One video element for the whole game, so it always resumes where it was
+    // switched off (by you, or by him). Its sound comes out of the TV: placed in the house, muffled through walls, panned.
+    tvVideo() {
+      const T = D.tvSet; if (!T) return null; if (T.v) return T.v;
+      const v = (T.v = document.createElement('video')); v.src = window.__TVSRC || 'sfx/tv.mp4'; v.loop = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
+      T.vtex = new THREE.VideoTexture(v); T.vtex.encoding = THREE.sRGBEncoding; T.vtex.minFilter = THREE.LinearFilter;
+      const A = TH.Audio;
+      if (A.ctx) { try { const c = A.ctx, src = c.createMediaElementSource(v), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'lowpass'; f.frequency.value = 6000; g.gain.value = 0;
+        src.connect(f); f.connect(g); let out = A.master; if (c.createPanner) { const pn = c.createPanner(); pn.panningModel = 'equalpower'; pn.distanceModel = 'linear'; pn.rolloffFactor = 0; g.connect(pn); pn.connect(A.master); T.pan = pn; } else g.connect(out);
+        T.aud = { f, g }; } catch (e) { v.muted = false; } }
+      return v;
+    },
+    tvPlay() { const T = D.tvSet, v = D.tvVideo(); if (!v) return; T.mat.map = T.vtex; T.mat.color.setHex(0xaab4cc); T.mat.needsUpdate = true; if (TH.Audio.ctx && TH.Audio.ctx.state === 'suspended') TH.Audio.ctx.resume(); const p = v.play(); if (p && p.catch) p.catch(() => {}); },
+    tvPause() { const T = D.tvSet; if (T && T.v) T.v.pause(); if (T) { T.mat.map = T.tex; T.mat.color.setHex(0xffffff); T.mat.needsUpdate = true; } },
     lamps() {},
     /* Distance culling for the moving bits (doors, drawers, portraits, vents, the fridge, the car): they can't be merged
        into the static batches, so each is its own draw call. Far away or on another floor, they're behind walls anyway. */
@@ -480,12 +496,19 @@
       if (D.pendulum) D.pendulum.position.x = Math.sin(t * 2.1) * 0.12;
       const T = D.tvSet; if (T) {
         T.t += 1 / 60; const on = T.state !== 'off';
-        if (on && ((T._f = (T._f || 0) + 1) % 3 === 0)) { const k = T.ctx, img = k.createImageData(96, 72), d = img.data; for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255 * (0.55 + 0.45 * Math.sin(i * 0.0007 + t * 8)); d[i] = v * 0.85; d[i + 1] = v * 0.9; d[i + 2] = v; d[i + 3] = 255; } k.putImageData(img, 0, 0); k.fillStyle = 'rgba(0,0,0,.25)'; for (let y = (t * 40) % 6; y < 72; y += 6) k.fillRect(0, y, 96, 2); T.tex.needsUpdate = true; }
+        const vid = T.state === 'loud' && T.v;
+        if (vid) { // pause with the game, carry on when you come back; the sound follows where you are
+          const run = TH.state.mode === 'play' && !TH.UI.modal; if (run && T.v.paused) { const p = T.v.play(); if (p && p.catch) p.catch(() => {}); } else if (!run && !T.v.paused) T.v.pause();
+          if (T.aud && (T._af = (T._af || 0) + 1) % 4 === 0) { const A = TH.Audio, sp = A.spatial({ x: T.x + T.fx * 0.3, y: T.level * TH.House.H + 0.7, z: T.z + T.fz * 0.3, level: T.level }, 30), c = A.ctx.currentTime;
+            T.aud.g.gain.setTargetAtTime(sp ? Math.min(1, sp.g * 1.6) : 0.8, c, 0.08); T.aud.f.frequency.setTargetAtTime(sp ? sp.lp : 6000, c, 0.08);
+            if (T.pan && sp && sp.dir) { if (T.pan.positionX) { T.pan.positionX.value = sp.dir.x; T.pan.positionY.value = sp.dir.y; T.pan.positionZ.value = sp.dir.z; } else T.pan.setPosition(sp.dir.x, sp.dir.y, sp.dir.z); } }
+        }
+        if (on && !vid && ((T._f = (T._f || 0) + 1) % 3 === 0)) { const k = T.ctx, img = k.createImageData(96, 72), d = img.data; for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255 * (0.55 + 0.45 * Math.sin(i * 0.0007 + t * 8)); d[i] = v * 0.85; d[i + 1] = v * 0.9; d[i + 2] = v; d[i + 3] = 255; } k.putImageData(img, 0, 0); k.fillStyle = 'rgba(0,0,0,.25)'; for (let y = (t * 40) % 6; y < 72; y += 6) k.fillRect(0, y, 96, 2); T.tex.needsUpdate = true; }
         if (!on && T._wasOn !== false) { T.ctx.fillStyle = '#060606'; T.ctx.fillRect(0, 0, 96, 72); T.tex.needsUpdate = true; }
         T._wasOn = on; T.fix.power = on ? (T.state === 'loud' ? 0.6 : 0.42) * (0.75 + Math.random() * 0.25) : 0;
         if (T.state === 'loud' && TH.state.mode === 'play') {
-          T.noiseT -= 1 / 60; if (T.noiseT <= 0) { T.noiseT = 2.4; TH.Audio.play('static', { x: T.x, y: 0.7, z: T.z }, 34); TH.Noise.emit(T.x, T.z, T.level, 38, 'a television blaring static', true); }
-          const E = TH.Enemy; if (E && E.active && E.level() === T.level && Math.hypot(E.pos.x - T.x, E.pos.z - T.z) < 1.7) { T.state = 'off'; TH.Audio.play('grunt', E.mouth(), 22); TH.Audio.play('handle', { x: T.x, y: 0.8, z: T.z }, 10); }
+          T.noiseT -= 1 / 60; if (T.noiseT <= 0) { T.noiseT = 2.4; if (!T.v) TH.Audio.play('static', { x: T.x, y: 0.7, z: T.z }, 34); TH.Noise.emit(T.x, T.z, T.level, 38, 'a television blaring the news', true); }
+          const E = TH.Enemy; if (E && E.active && E.level() === T.level && Math.hypot(E.pos.x - T.x, E.pos.z - T.z) < 1.7) { T.state = 'off'; D.tvPause(); TH.Audio.play('grunt', E.mouth(), 22); TH.Audio.play('handle', { x: T.x, y: 0.8, z: T.z }, 10); } // he shuts it off; it'll resume from here
         }
       }
       // candle flames sway; fireplace embers breathe

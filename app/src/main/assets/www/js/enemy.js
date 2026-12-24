@@ -386,7 +386,7 @@
       if (!this.active) return;
       const P = TH.Player, m = this.model;
       this.alertCool -= dt; if (this.blindT > 0) this.blindT -= dt;
-      if (TH.state.caught || TH.state.mode !== 'play' || TH.state.cinematic) { this.animate(dt, 0); return; }
+      if (TH.state.caught || TH.state.mode !== 'play' || TH.state.cinematic) { this.animate(dt, 0); if (this.choke && TH.state.caught) this.chokeStep(dt); return; }
       if (this.clip) { this.speed = 0; this.sees = true; this.animate(dt, 0, t); return; } // dragging you out from under a bed
       // knocked down (slingshot, taser, a door in the face): on his knees, can't see you, can't grab you
       if (this.stunT > 0) {
@@ -617,7 +617,22 @@
       this.setState('capture'); this.doorWork = null; TH.Audio.play('grunt', this.mouth(), 20);
       this.face = Math.atan2(TH.Player.pos.x - this.pos.x, TH.Player.pos.z - this.pos.z);
       this.animate(0, 0, 0);
+      this.choke = fromHide ? null : { t: 0 }; // out in the open: he closes in and gets his hands round your throat
       TH.Game.caught(fromHide);
+    },
+    // the catch: two quick steps in, both hands up to your neck, fingers lock, and he lifts you onto your toes
+    chokeStep(dt) {
+      const C = this.choke, P = TH.Player, m = this.model, K = window.__CH || {}; C.t += dt; const t = C.t;
+      const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+      const dx = P.pos.x - this.pos.x, dz = P.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 1, want = K.dist || 0.7;
+      if (d > want) { const s = Math.min(d - want, dt * 2.6); this.pos.x += (dx / d) * s; this.pos.z += (dz / d) * s; }
+      this.face = Math.atan2(dx, dz); m.root.rotation.y = this.face; m.root.position.set(this.pos.x, this.y, this.pos.z);
+      const reach = sm(0, 0.32, t), grip = sm(0.3, 0.45, t), lift = sm(0.45, 1.3, t), sq = Math.sin(t * 23) * 0.025 * grip;
+      const aim = (K.aim || -1.2) - (K.liftAim || 0.12) * lift;
+      m.armL.rotation.x = -0.9 + (aim - -0.9) * reach + sq; m.armR.rotation.x = -0.9 + (aim - -0.9) * reach - sq;
+      m.armL.userData.elbow.rotation.x = -0.45 + (K.el || 0.2) * reach - 0.15 * grip; m.armR.userData.elbow.rotation.x = -0.45 + (K.el || 0.2) * reach - 0.15 * grip;
+      m.torso.rotation.x = 0.3 + 0.1 * reach - 0.12 * lift; m.choke = { reach, grip, lift, inw: K.inw === undefined ? -0.04 : K.inw };
+      if (grip > 0.5 && !C.sound) { C.sound = true; TH.Audio.play('grunt', this.mouth(), 20); TH.haptic && TH.haptic([60, 40, 200, 40, 300]); }
     },
   });
   TH.Bus.on('hide', (s) => E.onPlayerHide(s));

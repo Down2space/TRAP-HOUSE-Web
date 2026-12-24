@@ -55,7 +55,7 @@
         const len = this.ctx.sampleRate * 2, b = this.ctx.createBuffer(1, len, this.ctx.sampleRate), d = b.getChannelData(0);
         for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
         this.noiseBuf = b;
-        this.load('door', 'sfx/door-open.mp3'); this.load('tim', 'sfx/tim-lines.mp3'); this.load('sfx', 'sfx/sfx.mp3'); this.load('ouch', 'sfx/ouch.mp3');
+        this.load('door', 'sfx/door-open.mp3'); this.load('tim', 'sfx/tim-lines.mp3'); this.load('sfx', 'sfx/sfx.mp3'); this.load('ouch', 'sfx/ouch.mp3'); this.load('rain', 'sfx/rain.mp3'); this.load('thunder', 'sfx/thunder.mp3');
         // the house's reverb: a short, dark, boxy room tail
         try {
           const sr = this.ctx.sampleRate, n = Math.floor(sr * 1.3), ir = this.ctx.createBuffer(2, n, sr);
@@ -354,6 +354,11 @@
         case 'settle': this.tone(120 + Math.random() * 60, 0.7, 'sawtooth', 0.06 * v, 90 + Math.random() * 30, p); this.noise(0.5, 0.07 * v, 400, 3, p); break; // the house groaning as it cools
         // weather (not positional: the sky is everywhere). this.k carries how close/strong it is.
         case 'thunder': { const k = this.k || 0.5, out = TH.Lights.out || 0, damp = out > 0.5 ? 1 : 0.6;
+          if (this.bufs.thunder) { // a recorded storm: five different claps, 11 s each; muffled by the walls when you're inside
+            const c = this.ctx, src = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(), i = Math.floor(Math.random() * 5);
+            src.buffer = this.bufs.thunder; src.playbackRate.value = 0.9 + Math.random() * 0.15; g.gain.value = (0.35 + 0.85 * k) * damp;
+            f.type = 'lowpass'; f.frequency.value = out > 0.5 ? 9000 : 700 + 1200 * k; src.connect(f); f.connect(g); g.connect(this._out(0));
+            src.start(c.currentTime + 0.05, i * 11, 11); break; }
           if (k > 0.6) this.noise(0.35, 0.5 * k * damp, 2500, 0.4, 0, 'highpass'); // the crack of a close one
           for (let i = 0; i < 4; i++) this.noise(2.5 + k * 2, (0.18 + 0.35 * k) * damp / (i + 1), 90 + Math.random() * 120, 0.7, 0, 'lowpass', 0.1 + i * (0.4 + Math.random() * 0.5));
           this.tone(45, 2.5, 'sine', 0.2 * k * damp, 32, 0, 0.1); break; }

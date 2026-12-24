@@ -21,3 +21,5 @@ From Home Decor modpack (github.com/mt-mods/homedecor_modpack):
 
 Sounds were trimmed, converted to mono MP3 and level-matched for the game.
 - Hurt sound: sonictechtonic (freesound 241872) - CC BY 3.0, via Minetest Game
+rain.mp3, thunder.mp3 - cut from the storm recording supplied by the game's author ("10 Minutes of Rain and Thunderstorm Sounds", Epidemic ASMR).
+tv.mp4 - news report supplied by the game's author (ABC15 "Renters Warning"), played on the TV in the den.

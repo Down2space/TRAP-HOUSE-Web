@@ -65,7 +65,7 @@
       // turn to face him
       const E = TH.Enemy;
       if (!held) { P.yaw = Math.atan2(-(E.pos.x - P.pos.x), -(E.pos.z - P.pos.z)); P.pitch = 0.18; }
-      TH.UI.caught(fromHide, () => (TH.Replay ? TH.Replay.play(() => this.nextDay()) : this.nextDay()));
+      TH.UI.caught(fromHide, () => { TH.Enemy.choke = null; if (TH.Enemy.model) TH.Enemy.model.choke = null; return TH.Replay ? TH.Replay.play(() => this.nextDay()) : this.nextDay(); });
     },
 
     nextDay() {
